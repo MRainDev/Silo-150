@@ -1,6 +1,8 @@
 import os
+import json
 import random
 import sqlite3
+import urllib.request
 from flask import Flask, jsonify, render_template, request
 from simulation import pensar_agente
 
@@ -14,6 +16,8 @@ DB_PATH = os.environ.get("DB_PATH", "silo.db")
 TURSO_URL = os.environ.get("TURSO_DATABASE_URL")
 TURSO_TOKEN = os.environ.get("TURSO_AUTH_TOKEN")
 CRON_SECRET = os.environ.get("CRON_SECRET")
+TELEGRAM_BOT_TOKEN = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
+TELEGRAM_CHAT_ID = (os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
 TOTAL_PISOS = 150
 
 NOMBRES = [
@@ -61,6 +65,27 @@ class DB:
 
     def close(self):
         self.conn.close()
+
+
+def enviar_notificacion(texto: str):
+    """Envía una notificación por Telegram si están configuradas las variables."""
+    if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
+        return
+    try:
+        url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+        payload = json.dumps({
+            "chat_id": TELEGRAM_CHAT_ID,
+            "text": texto
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=8):
+            pass
+    except Exception as e:
+        print(f"Error enviando notificación a Telegram: {e}")
 
 
 def init_db():
@@ -118,8 +143,9 @@ def api_estado():
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
     ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 10")
+    rumores = db.query_all("SELECT * FROM rumores ORDER BY menciones DESC, id DESC LIMIT 10")
     db.close()
-    return jsonify({"silo": silo, "pisos": pisos, "ultimos": ultimos})
+    return jsonify({"silo": silo, "pisos": pisos, "ultimos": ultimos, "rumores": rumores})
 
 
 @app.route("/api/piso/<int:numero>")
@@ -148,7 +174,7 @@ def tick():
     db = DB()
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
 
-    # 1. Lógica determinista (sin gastar IA)
+    # 1. Lógica determinista
     nueva_hora = silo["hora"] + 1
     nuevo_dia = silo["dia"]
     if nueva_hora >= 24:
@@ -188,23 +214,31 @@ def tick():
     if companero:
         contexto_chat += f" (En este piso también está {companero['nombre']}, {companero['rol']}.)"
 
-    # 5. Llamada a Gemini Flash
+    # 5. Rumores activos del Silo
+    rumores_activos = db.query_all("SELECT id, texto FROM rumores ORDER BY RANDOM() LIMIT 3")
+    if rumores_activos:
+        contexto_rumores = " | ".join([r["texto"] for r in rumores_activos])
+    else:
+        contexto_rumores = "Ninguno aún, solo viejas historias sobre el Profeta Perdido."
+
+    # 6. Llamada a Gemini Flash
     try:
         decision = pensar_agente(agente, piso, {
             "dia": nuevo_dia,
             "hora": nueva_hora,
             "electricidad_total": elec,
             "comida_total": comida,
-        }, contexto_chat)
+        }, contexto_chat, contexto_rumores)
     except Exception as e:
         db.close()
         return jsonify({"ok": False, "error": str(e)}), 500
 
     accion = decision.get("accion", "hablar")
     mensaje = decision.get("mensaje", "Revisando el sector.")
+    nuevo_rumor = decision.get("nuevo_rumor", "")
 
-    # 6. Aplicar efectos de la acción
-    nuevo_estado_piso = "charla" if accion == "hablar" else "normal"
+    # 7. Aplicar efectos de la acción
+    nuevo_estado_piso = "charla" if accion in ("hablar", "rezar") else "normal"
     if accion == "reparar":
         elec = min(100, elec + 5)
     elif accion == "cocinar":
@@ -212,9 +246,22 @@ def tick():
         db.execute("UPDATE agentes SET hambre = MAX(0, hambre - 25) WHERE id = ?", (agente["id"],))
     elif accion == "descansar":
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 30) WHERE id = ?", (agente["id"],))
+    elif accion == "rezar":
+        db.execute("UPDATE agentes SET energia = MIN(100, energia + 10) WHERE id = ?", (agente["id"],))
 
     if elec < 25 or comida < 25:
         nuevo_estado_piso = "alerta"
+
+    # 8. Guardar o propagar rumores
+    if nuevo_rumor:
+        db.execute(
+            """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora)
+               VALUES (?, ?, ?, ?, ?)""",
+            (nuevo_rumor, piso["numero"], agente["nombre"], nuevo_dia, nueva_hora),
+        )
+    elif rumores_activos and accion in ("hablar", "rezar"):
+        rumor_propagar = random.choice(rumores_activos)
+        db.execute("UPDATE rumores SET menciones = menciones + 1 WHERE id = ?", (rumor_propagar["id"],))
 
     db.execute(
         "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ? WHERE id = 1",
@@ -230,12 +277,25 @@ def tick():
     db.commit()
     db.close()
 
+    # 9. Enviar notificación a Telegram
+    texto_notif = (
+        f"🏢 SILO 150 | Día {nuevo_dia} · {nueva_hora:02d}:00\n"
+        f"📍 Piso {piso['numero']} ({piso['tipo']})\n"
+        f"👤 {agente['nombre']} [{accion.upper()}]\n"
+        f"💬 {mensaje}"
+    )
+    if nuevo_rumor:
+        texto_notif += f"\n\n🗣 Nuevo rumor: {nuevo_rumor}"
+    texto_notif += f"\n⚡ {elec}%  |  🍲 {comida}%"
+    enviar_notificacion(texto_notif)
+
     return jsonify({
         "ok": True,
         "piso": piso["numero"],
         "agente": agente["nombre"],
         "accion": accion,
-        "mensaje": mensaje
+        "mensaje": mensaje,
+        "nuevo_rumor": nuevo_rumor
     })
 
 

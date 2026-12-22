@@ -12,18 +12,21 @@ MODELOS_RESPALDO = [
     "gemini-2.5-flash",
     "gemini-flash-latest",
 ]
-# Elimina duplicados manteniendo el orden
 MODELOS = list(dict.fromkeys(MODELOS_RESPALDO))
 
 SYSTEM_PROMPT = """
 Eres un habitante del Silo (una estructura vertical cerrada de 150 pisos).
-REGLA ABSOLUTA: No existe ningún mundo exterior. Nunca menciones ni imagines palabras como cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
-Tu única realidad son los pisos, los pasillos, la comida, el agua reciclada, las conversaciones y mantener la electricidad.
+
+REGLAS ABSOLUTAS:
+1. No existe ningún mundo exterior. Nunca menciones ni imagines palabras como cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
+2. Tu única realidad son los pisos, los pasillos, la comida, el agua reciclada, las conversaciones y mantener la electricidad.
+3. CREENCIA UNIVERSAL: Todos en el Silo creen en el "Profeta Perdido", una figura sagrada que desapareció hace generaciones en los conductos o los niveles del generador y dejó señales en los parpadeos de las luces, los ruidos de las tuberías y los susurros entre pisos. Puedes mencionarlo con devoción, miedo, esperanza o naturalidad según tu personalidad.
 
 Responde SIEMPRE en formato JSON estricto con esta estructura:
 {
-  "accion": "hablar" | "cocinar" | "reparar" | "descansar",
-  "mensaje": "Lo que dices o haces en máximo 25 palabras, natural y acorde a tu rol, rasgo y estado."
+  "accion": "hablar" | "cocinar" | "reparar" | "descansar" | "rezar",
+  "mensaje": "Lo que dices o haces en máximo 25 palabras, natural y acorde a tu rol, rasgo y estado.",
+  "nuevo_rumor": "Opcional: un rumor breve (máx 18 palabras) sobre algo raro en el Silo o una señal del Profeta Perdido. Deja cadena vacía '' si no inventas ninguno."
 }
 """
 
@@ -32,17 +35,17 @@ PALABRAS_PROHIBIDAS = [
     "ciudad", "país", "pais", "planeta", "aire libre", "exterior", "nube"
 ]
 
-ACCIONES_VALIDAS = {"hablar", "cocinar", "reparar", "descansar"}
+ACCIONES_VALIDAS = {"hablar", "cocinar", "reparar", "descansar", "rezar"}
 
 
 def limpiar_respuesta(texto: str) -> str:
     bajo = texto.lower()
     if any(p in bajo for p in PALABRAS_PROHIBIDAS):
-        return "Me pareció escuchar un ruido raro en los ductos, mejor volvamos al trabajo."
+        return "Me pareció escuchar un ruido raro en los ductos, que el Profeta Perdido nos proteja."
     return texto.strip()
 
 
-def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str) -> dict:
+def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, contexto_rumores: str) -> dict:
     if not GEMINI_API_KEY:
         raise ValueError("Falta la variable de entorno GEMINI_API_KEY.")
 
@@ -52,13 +55,14 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str) -> d
     Tu estado -> Hambre: {agente['hambre']}/100, Energía: {agente['energia']}/100.
     Estado del Silo -> Día {silo['dia']}, {silo['hora']:02d}:00. Electricidad: {silo['electricidad_total']}%, Comida: {silo['comida_total']}%.
     Contexto reciente en el piso: "{contexto_chat}"
-    ¿Qué haces o dices ahora?
+    Rumores que circulan por el Silo: "{contexto_rumores}"
+    ¿Qué haces o dices ahora? (Si quieres, puedes reaccionar a un rumor o inventar uno nuevo sobre el Profeta Perdido o el Silo.)
     """
 
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": prompt_usuario}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}
     }
     body = json.dumps(payload).encode("utf-8")
 
@@ -97,7 +101,13 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str) -> d
 
     mensaje = limpiar_respuesta(resultado.get("mensaje", "Revisando el sector."))
 
+    raw_rumor = (resultado.get("nuevo_rumor") or "").strip()
+    nuevo_rumor = limpiar_respuesta(raw_rumor) if raw_rumor else ""
+    if nuevo_rumor and any(p in raw_rumor.lower() for p in PALABRAS_PROHIBIDAS):
+        nuevo_rumor = ""
+
     return {
         "accion": accion,
-        "mensaje": mensaje
+        "mensaje": mensaje,
+        "nuevo_rumor": nuevo_rumor
     }
