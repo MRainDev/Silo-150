@@ -1,9 +1,11 @@
 import os
 import json
 import urllib.request
+import urllib.error
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
+MODELO = os.environ.get("GEMINI_MODEL", "gemini-flash-latest").strip()
+URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent?key={GEMINI_API_KEY}"
 
 SYSTEM_PROMPT = """
 Eres un habitante del Silo (una estructura vertical cerrada de 150 pisos).
@@ -57,10 +59,14 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str) -> d
         headers={"Content-Type": "application/json"}
     )
 
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        texto = data["candidates"][0]["content"]["parts"][0]["text"]
-        resultado = json.loads(texto)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            texto = data["candidates"][0]["content"]["parts"][0]["text"]
+            resultado = json.loads(texto)
+    except urllib.error.HTTPError as e:
+        detalle = e.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"Gemini {e.code}: {detalle}")
 
     accion = resultado.get("accion", "hablar")
     if accion not in ACCIONES_VALIDAS:
