@@ -265,6 +265,24 @@
         </p>
       </div>
 
+      <div class="card">
+        <div class="card-header">
+          <h3>Control físico del Silo</h3>
+          <span class="badge alerta">Solo Profeta Perdido</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <button style="background:#fb4934; color:#fff;" onclick="lanzarEvento('apagon')">⚡ Dañar electricidad (-35%)</button>
+          <button style="background:#fe8019; color:#141615;" onclick="lanzarEvento('podrir_comida')">☣️ Podrir comida (-40%)</button>
+          <button style="background:#d3869b; color:#141615;" onclick="lanzarEvento('sabotear_generadores')">💥 Dañar generadores (140-150)</button>
+          <button style="background:#8ec07c; color:#141615;" onclick="lanzarEvento('bendicion')">✨ Reparar / Bendecir (+25%)</button>
+          <div style="display:flex; gap:4px; align-items:center; margin-left:auto;">
+            <input id="sabotarPiso" type="number" min="1" max="150" value="10" title="Piso a aislar"
+              style="width:58px; background:#141715; border:1px solid var(--border); color:var(--text); padding:6px; border-radius:4px; font-size:12px;" />
+            <button class="ghost" onclick="lanzarEvento('cortar_piso')">🔒 Cortar piso</button>
+          </div>
+        </div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
@@ -379,6 +397,33 @@
         }
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    async function lanzarEvento(tipo) {
+      const piso = Number(document.getElementById('sabotarPiso').value) || 10;
+      const key = localStorage.getItem('silo_cron_key') || '';
+      const res = await fetch('/api/evento', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(key ? { 'X-Cron-Key': key } : {})
+        },
+        body: JSON.stringify({ tipo, piso })
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        const nueva = prompt('Ingresa la clave CRON_SECRET:');
+        if (nueva) {
+          localStorage.setItem('silo_cron_key', nueva.trim());
+          return lanzarEvento(tipo);
+        }
+        alert('Error: ' + data.error);
+      } else if (data.ok) {
+        await cargarEstado();
+        if (pisoActivo) await verPiso(pisoActivo);
+      } else {
+        alert('Error: ' + data.error);
       }
     }
 

@@ -288,6 +288,103 @@ def crear_rumor_profeta():
     })
 
 
+@app.route("/api/evento", methods=["POST"])
+def ejecutar_evento_fisico():
+    if CRON_SECRET:
+        token = request.args.get("key") or request.headers.get("X-Cron-Key")
+        if token != CRON_SECRET:
+            return jsonify({"ok": False, "error": "No autorizado"}), 401
+
+    data = request.get_json(silent=True) or {}
+    tipo = (data.get("tipo") or "").strip()
+    try:
+        piso_num = max(1, min(TOTAL_PISOS, int(data.get("piso") or 148)))
+    except (ValueError, TypeError):
+        piso_num = 148
+
+    db = DB()
+    silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
+    dia, hora = silo["dia"], silo["hora"]
+    hora_abs = dia * 24 + hora
+    elec, comida = silo["electricidad_total"], silo["comida_total"]
+
+    if tipo == "apagon":
+        elec = max(5, elec - 35)
+        db.execute("UPDATE pisos SET energia_local = MAX(5, energia_local - 35), estado = 'alerta'")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 15)")
+        piso_log = 145
+        desc = "⚡ FALLA CRÍTICA: El sistema eléctrico sufrió una sobrecarga masiva. Las luces parpadean en todo el Silo."
+        tipo_rumor = "energia"
+
+    elif tipo == "podrir_comida":
+        comida = max(5, comida - 40)
+        db.execute("UPDATE pisos SET comida_local = MAX(5, comida_local - 40), estado = 'alerta'")
+        db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 20)")
+        piso_log = 10
+        desc = "☣️ CONTAMINACIÓN: Las reservas de comida e hidroponía se echaron a perder en todos los niveles."
+        tipo_rumor = "comida"
+
+    elif tipo == "sabotear_generadores":
+        elec = max(5, elec - 25)
+        db.execute("UPDATE pisos SET energia_local = 10, estado = 'alerta' WHERE numero >= 140")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 20) WHERE piso_actual >= 140")
+        piso_log = 145
+        desc = "💥 SABOTAJE EN GENERADORES: Los pisos 140–150 quedaron gravemente dañados y requieren reparación urgente."
+        tipo_rumor = "energia"
+
+    elif tipo == "cortar_piso":
+        db.execute(
+            "UPDATE pisos SET energia_local = 5, comida_local = 5, estado = 'alerta' WHERE numero = ?",
+            (piso_num,)
+        )
+        db.execute(
+            "UPDATE agentes SET energia = MAX(0, energia - 20), hambre = MIN(100, hambre + 15) WHERE piso_actual = ?",
+            (piso_num,)
+        )
+        piso_log = piso_num
+        desc = f"🔒 AISLAMIENTO: Se cortó la energía y el suministro en el Piso {piso_num}."
+        tipo_rumor = "panico"
+
+    elif tipo == "bendicion":
+        elec = min(100, elec + 25)
+        comida = min(100, comida + 25)
+        db.execute("UPDATE pisos SET energia_local = MIN(100, energia_local + 25), comida_local = MIN(100, comida_local + 25), estado = 'charla'")
+        db.execute("UPDATE agentes SET energia = MIN(100, energia + 20), hambre = MAX(0, hambre - 20)")
+        piso_log = 1
+        desc = "✨ MILAGRO DEL PROFETA: La energía y los suministros se estabilizaron súbitamente en todo el Silo."
+        tipo_rumor = "fe"
+
+    else:
+        db.close()
+        return jsonify({"ok": False, "error": "Tipo de evento no válido"}), 400
+
+    db.execute(
+        "UPDATE estado_silo SET electricidad_total = ?, comida_total = ? WHERE id = 1",
+        (elec, comida)
+    )
+    db.execute(
+        """INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (piso_log, "SISTEMA SILO", "alerta", desc, dia, hora)
+    )
+    db.execute(
+        """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora, tipo_efecto, efecto_aplicado)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1)""",
+        (desc, piso_log, "Profeta Perdido", dia, hora, hora_abs, tipo_rumor)
+    )
+
+    db.commit()
+    db.close()
+
+    enviar_notificacion(
+        f"🛠 INTERVENCIÓN FÍSICA | Día {dia} · {hora:02d}:00\n"
+        f"{desc}\n"
+        f"Global -> ⚡ {elec}%  |  🍲 {comida}%"
+    )
+
+    return jsonify({"ok": True, "descripcion": desc, "elec": elec, "comida": comida})
+
+
 @app.route("/tick", methods=["POST", "GET"])
 def tick():
     if CRON_SECRET:
