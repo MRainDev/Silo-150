@@ -4,8 +4,16 @@ import urllib.request
 import urllib.error
 
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
-MODELO = os.environ.get("GEMINI_MODEL", "gemini-flash-latest").strip()
-URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent?key={GEMINI_API_KEY}"
+
+MODELO_PRINCIPAL = (os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite").strip()
+MODELOS_RESPALDO = [
+    MODELO_PRINCIPAL,
+    "gemini-flash-lite-latest",
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+]
+# Elimina duplicados manteniendo el orden
+MODELOS = list(dict.fromkeys(MODELOS_RESPALDO))
 
 SYSTEM_PROMPT = """
 Eres un habitante del Silo (una estructura vertical cerrada de 150 pisos).
@@ -52,21 +60,36 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str) -> d
         "contents": [{"parts": [{"text": prompt_usuario}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}
     }
+    body = json.dumps(payload).encode("utf-8")
 
-    req = urllib.request.Request(
-        URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}
-    )
+    ultimo_error = "Sin modelos disponibles."
+    resultado = None
 
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            texto = data["candidates"][0]["content"]["parts"][0]["text"]
-            resultado = json.loads(texto)
-    except urllib.error.HTTPError as e:
-        detalle = e.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Gemini {e.code}: {detalle}")
+    for modelo in MODELOS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={GEMINI_API_KEY}"
+        req = urllib.request.Request(
+            url,
+            data=body,
+            headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                texto = data["candidates"][0]["content"]["parts"][0]["text"]
+                resultado = json.loads(texto)
+                break
+        except urllib.error.HTTPError as e:
+            detalle = e.read().decode("utf-8", errors="ignore")
+            ultimo_error = f"Gemini ({modelo}) {e.code}: {detalle}"
+            if e.code in (404, 429, 500, 503):
+                continue
+            raise RuntimeError(ultimo_error)
+        except Exception as e:
+            ultimo_error = f"Error con {modelo}: {e}"
+            continue
+
+    if resultado is None:
+        raise RuntimeError(ultimo_error)
 
     accion = resultado.get("accion", "hablar")
     if accion not in ACCIONES_VALIDAS:
