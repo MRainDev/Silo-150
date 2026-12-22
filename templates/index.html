@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silo 150 — Visor</title>
+  <style>
+    :root {
+      --bg: #141615;
+      --panel: #1d201e;
+      --border: #323633;
+      --text: #e6e2d3;
+      --muted: #9b998c;
+      --ok: #8ec07c;
+      --talk: #fabd2f;
+      --alert: #fb4934;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, monospace; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .stats { display: flex; gap: 20px; align-items: center; font-size: 14px; }
+    .bar-wrap { width: 110px; height: 8px; background: #2c302e; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+    .bar { height: 100%; transition: width 0.3s; }
+    button {
+      background: var(--talk); color: #141615; border: none; padding: 8px 14px;
+      border-radius: 6px; font-weight: 700; cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    main { flex: 1; display: grid; grid-template-columns: 320px 1fr; overflow: hidden; }
+    .silo-shaft {
+      border-right: 1px solid var(--border); overflow-y: auto; padding: 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .floor {
+      background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--ok);
+      padding: 8px 10px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; font-size: 13px;
+    }
+    .floor:hover, .floor.active { background: #282c29; }
+    .floor.charla { border-left-color: var(--talk); }
+    .floor.alerta { border-left-color: var(--alert); }
+    .detail { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; }
+    .msg { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; }
+    .msg:last-child { border-bottom: none; }
+    .tag { font-size: 11px; color: var(--muted); text-transform: uppercase; margin-left: 6px; }
+    .agents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip { background: #282c29; border: 1px solid var(--border); padding: 6px 10px; border-radius: 4px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>SILO 150</strong> <span id="reloj" style="color:var(--muted); margin-left:10px;">Día 1 · 08:00</span></div>
+    <div class="stats">
+      <div>⚡ Elec <span id="elecVal">100%</span><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--talk);width:100%"></span></span></div>
+      <div>🍲 Comida <span id="comVal">100%</span><span class="bar-wrap"><span id="comBar" class="bar" style="background:var(--ok);width:100%"></span></span></div>
+    </div>
+    <button id="tickBtn" onclick="avanzarTick()">+1 Hora (Tick)</button>
+  </header>
+
+  <main>
+    <section class="silo-shaft" id="shaft"></section>
+    <section class="detail">
+      <div class="card" id="pisoInfo">
+        <h3>Selecciona un piso</h3>
+        <p style="color:var(--muted); margin-top:6px;">Haz clic en cualquier nivel de la izquierda para ver sus habitantes y conversaciones.</p>
+      </div>
+      <div class="card">
+        <h3>Actividad reciente del Silo</h3>
+        <div id="globalFeed" style="margin-top:8px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let pisoActivo = null;
+
+    async function cargarEstado() {
+      const res = await fetch('/api/estado');
+      const data = await res.json();
+      const s = data.silo;
+      document.getElementById('reloj').textContent = `Día ${s.dia} · ${String(s.hora).padStart(2,'0')}:00`;
+      document.getElementById('elecVal').textContent = `${s.electricidad_total}%`;
+      document.getElementById('elecBar').style.width = `${s.electricidad_total}%`;
+      document.getElementById('comVal').textContent = `${s.comida_total}%`;
+      document.getElementById('comBar').style.width = `${s.comida_total}%`;
+
+      const shaft = document.getElementById('shaft');
+      shaft.innerHTML = data.pisos.map(p => `
+        <div class="floor ${p.estado} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
+          <span><strong>P${p.numero}</strong> · ${p.tipo}</span>
+          <span style="color:var(--muted)">${p.estado}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('globalFeed').innerHTML = data.ultimos.length
+        ? data.ultimos.map(m => `
+            <div class="msg">
+              <strong>P${m.piso} · ${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${m.hora}:00</span>
+              <div>${m.contenido}</div>
+            </div>
+          `).join('')
+        : '<div style="color:var(--muted)">Sin registros aún. Pulsa "+1 Hora (Tick)".</div>';
+    }
+
+    async function verPiso(num) {
+      pisoActivo = num;
+      const res = await fetch(`/api/piso/${num}`);
+      const data = await res.json();
+      const agentesHtml = data.agentes.length
+        ? data.agentes.map(a => `<span class="chip">${a.nombre} (${a.rol}) · H:${a.hambre} E:${a.energia}</span>`).join('')
+        : '<span style="color:var(--muted); font-size:13px;">Piso sin habitantes asignados.</span>';
+
+      const msgsHtml = data.mensajes.length
+        ? data.mensajes.map(m => `
+            <div class="msg">
+              <strong>${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${m.hora}:00</span>
+              <div>${m.contenido}</div>
+            </div>
+          `).join('')
+        : '<div style="color:var(--muted); font-size:13px;">Aún no hay conversaciones en este piso.</div>';
+
+      document.getElementById('pisoInfo').innerHTML = `
+        <h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3>
+        <div class="agents">${agentesHtml}</div>
+        <div style="margin-top:14px;">${msgsHtml}</div>
+      `;
+      cargarEstado();
+    }
+
+    async function avanzarTick() {
+      const btn = document.getElementById('tickBtn');
+      btn.disabled = true;
+      btn.textContent = 'Pensando...';
+      try {
+        const res = await fetch('/tick', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+          await verPiso(data.piso);
+        } else {
+          alert('Error: ' + data.error);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+1 Hora (Tick)';
+      }
+    }
+
+    cargarEstado();
+    setInterval(cargarEstado, 10000);
+  </script>
+</body>
+</html>
