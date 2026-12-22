@@ -67,6 +67,14 @@ class DB:
         self.conn.close()
 
 
+def calcular_servicios_base(numero: int) -> tuple[int, int]:
+    """Piso 1 tiene ~98-100% de servicios; Piso 150 cae a ~18-25%."""
+    ratio = (numero - 1) / (TOTAL_PISOS - 1)  # 0.0 arriba, 1.0 abajo
+    energia = int(round(100 - ratio * 75))     # 100% -> 25%
+    comida = int(round(98 - ratio * 80))       # 98% -> 18%
+    return max(10, min(100, energia)), max(10, min(100, comida))
+
+
 def enviar_notificacion(texto: str):
     """Envía una notificación por Telegram si están configuradas las variables."""
     if not (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID):
@@ -95,6 +103,11 @@ def init_db():
     for sql in sentencias:
         db.execute(sql)
 
+    try:
+        db.execute("ALTER TABLE rumores ADD COLUMN visible_desde_hora INTEGER DEFAULT 0")
+    except Exception:
+        pass
+
     existe = db.query_one("SELECT COUNT(*) AS total FROM pisos")["total"]
     if existe == 0:
         for n in range(1, TOTAL_PISOS + 1):
@@ -106,9 +119,10 @@ def init_db():
                 tipo = "Cocina"
             else:
                 tipo = "Vivienda"
+            e_local, c_local = calcular_servicios_base(n)
             db.execute(
-                "INSERT INTO pisos (numero, tipo, estado) VALUES (?, ?, 'normal')",
-                (n, tipo)
+                "INSERT INTO pisos (numero, tipo, estado, energia_local, comida_local) VALUES (?, ?, 'normal', ?, ?)",
+                (n, tipo, e_local, c_local)
             )
 
         pisos_iniciales = list(range(1, 15)) + list(range(140, 151)) + [20, 45, 75, 100, 120]
@@ -125,6 +139,19 @@ def init_db():
                     random.choice(RASGOS),
                 ),
             )
+    else:
+        # Ajusta pisos existentes si todos siguen en el valor plano por defecto (100/100)
+        planos = db.query_one(
+            "SELECT COUNT(*) AS total FROM pisos WHERE energia_local = 100 AND comida_local = 100"
+        )["total"]
+        if planos == TOTAL_PISOS:
+            for n in range(1, TOTAL_PISOS + 1):
+                e_local, c_local = calcular_servicios_base(n)
+                db.execute(
+                    "UPDATE pisos SET energia_local = ?, comida_local = ? WHERE numero = ?",
+                    (e_local, c_local, n)
+                )
+
     db.commit()
     db.close()
 
@@ -143,9 +170,18 @@ def api_estado():
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
     ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 10")
-    rumores = db.query_all("SELECT * FROM rumores ORDER BY menciones DESC, id DESC LIMIT 10")
+    rumores = db.query_all("SELECT * FROM rumores ORDER BY id DESC LIMIT 15")
+    conteo_rows = db.query_all("SELECT piso_actual, COUNT(*) AS total FROM agentes GROUP BY piso_actual")
+    agentes_por_piso = {r["piso_actual"]: r["total"] for r in conteo_rows}
     db.close()
-    return jsonify({"silo": silo, "pisos": pisos, "ultimos": ultimos, "rumores": rumores})
+    return jsonify({
+        "silo": silo,
+        "hora_abs": silo["dia"] * 24 + silo["hora"],
+        "pisos": pisos,
+        "ultimos": ultimos,
+        "rumores": rumores,
+        "agentes_por_piso": agentes_por_piso
+    })
 
 
 @app.route("/api/piso/<int:numero>")
@@ -164,6 +200,45 @@ def api_piso(numero):
     return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes})
 
 
+@app.route("/api/rumor", methods=["POST"])
+def crear_rumor_profeta():
+    if CRON_SECRET:
+        token = request.args.get("key") or request.headers.get("X-Cron-Key")
+        if token != CRON_SECRET:
+            return jsonify({"ok": False, "error": "No autorizado"}), 401
+
+    data = request.get_json(silent=True) or {}
+    texto = (data.get("texto") or "").strip()
+    if not texto:
+        return jsonify({"ok": False, "error": "Escribe un rumor primero"}), 400
+
+    piso_origen = data.get("piso_origen", 148)
+    try:
+        piso_origen = max(1, min(TOTAL_PISOS, int(piso_origen)))
+    except (ValueError, TypeError):
+        piso_origen = 148
+
+    db = DB()
+    silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
+    hora_abs_actual = silo["dia"] * 24 + silo["hora"]
+    visible_desde = hora_abs_actual + 1  # Se revela 1 hora (1 tick) después
+
+    db.execute(
+        """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (texto, piso_origen, "Profeta Perdido", silo["dia"], silo["hora"], visible_desde),
+    )
+    db.commit()
+    db.close()
+
+    return jsonify({
+        "ok": True,
+        "visible_desde_hora": visible_desde,
+        "visible_dia": visible_desde // 24,
+        "visible_hora": visible_desde % 24
+    })
+
+
 @app.route("/tick", methods=["POST", "GET"])
 def tick():
     if CRON_SECRET:
@@ -174,7 +249,7 @@ def tick():
     db = DB()
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
 
-    # 1. Lógica determinista
+    # 1. Lógica determinista global
     nueva_hora = silo["hora"] + 1
     nuevo_dia = silo["dia"]
     if nueva_hora >= 24:
@@ -184,7 +259,18 @@ def tick():
     elec = max(0, min(100, silo["electricidad_total"] - random.randint(0, 2)))
     comida = max(0, min(100, silo["comida_total"] - random.randint(0, 2)))
 
-    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 2), energia = MAX(0, energia - 3)")
+    # Desgaste diferenciado por estrato: los de arriba viven cómodos, los de abajo sufren más
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 1), energia = MAX(0, energia - 1) WHERE piso_actual <= 50")
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 2), energia = MAX(0, energia - 3) WHERE piso_actual BETWEEN 51 AND 100")
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 4), energia = MAX(0, energia - 5) WHERE piso_actual > 100")
+
+    # Deterioro leve ocasional en los pisos marginados (101-150)
+    if random.random() < 0.4:
+        piso_bajo = random.randint(101, TOTAL_PISOS)
+        db.execute(
+            "UPDATE pisos SET energia_local = MAX(5, energia_local - 2), comida_local = MAX(5, comida_local - 2) WHERE numero = ?",
+            (piso_bajo,)
+        )
 
     # 2. Mover ocasionalmente a un agente 1 piso arriba o abajo
     if random.random() < 0.35:
@@ -214,8 +300,12 @@ def tick():
     if companero:
         contexto_chat += f" (En este piso también está {companero['nombre']}, {companero['rol']}.)"
 
-    # 5. Rumores activos del Silo
-    rumores_activos = db.query_all("SELECT id, texto FROM rumores ORDER BY RANDOM() LIMIT 3")
+    # 5. Rumores activos del Silo (solo los que ya cumplieron la espera de 1 hora)
+    hora_abs_actual = nuevo_dia * 24 + nueva_hora
+    rumores_activos = db.query_all(
+        "SELECT id, texto FROM rumores WHERE COALESCE(visible_desde_hora, 0) <= ? ORDER BY RANDOM() LIMIT 3",
+        (hora_abs_actual,)
+    )
     if rumores_activos:
         contexto_rumores = " | ".join([r["texto"] for r in rumores_activos])
     else:
@@ -237,27 +327,32 @@ def tick():
     mensaje = decision.get("mensaje", "Revisando el sector.")
     nuevo_rumor = decision.get("nuevo_rumor", "")
 
-    # 7. Aplicar efectos de la acción
+    # 7. Aplicar efectos de la acción (global + local)
     nuevo_estado_piso = "charla" if accion in ("hablar", "rezar") else "normal"
+    e_local = piso["energia_local"]
+    c_local = piso["comida_local"]
+
     if accion == "reparar":
         elec = min(100, elec + 5)
+        e_local = min(100, e_local + 8)
     elif accion == "cocinar":
         comida = min(100, comida + 5)
+        c_local = min(100, c_local + 8)
         db.execute("UPDATE agentes SET hambre = MAX(0, hambre - 25) WHERE id = ?", (agente["id"],))
     elif accion == "descansar":
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 30) WHERE id = ?", (agente["id"],))
     elif accion == "rezar":
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 10) WHERE id = ?", (agente["id"],))
 
-    if elec < 25 or comida < 25:
+    if elec < 25 or comida < 25 or e_local < 25 or c_local < 25:
         nuevo_estado_piso = "alerta"
 
     # 8. Guardar o propagar rumores
     if nuevo_rumor:
         db.execute(
-            """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora)
-               VALUES (?, ?, ?, ?, ?)""",
-            (nuevo_rumor, piso["numero"], agente["nombre"], nuevo_dia, nueva_hora),
+            """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (nuevo_rumor, piso["numero"], agente["nombre"], nuevo_dia, nueva_hora, hora_abs_actual),
         )
     elif rumores_activos and accion in ("hablar", "rezar"):
         rumor_propagar = random.choice(rumores_activos)
@@ -267,7 +362,10 @@ def tick():
         "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ? WHERE id = 1",
         (nuevo_dia, nueva_hora, elec, comida),
     )
-    db.execute("UPDATE pisos SET estado = ? WHERE numero = ?", (nuevo_estado_piso, piso["numero"]))
+    db.execute(
+        "UPDATE pisos SET estado = ?, energia_local = ?, comida_local = ? WHERE numero = ?",
+        (nuevo_estado_piso, e_local, c_local, piso["numero"])
+    )
     db.execute(
         """INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora)
            VALUES (?, ?, ?, ?, ?, ?)""",
@@ -280,13 +378,13 @@ def tick():
     # 9. Enviar notificación a Telegram
     texto_notif = (
         f"🏢 SILO 150 | Día {nuevo_dia} · {nueva_hora:02d}:00\n"
-        f"📍 Piso {piso['numero']} ({piso['tipo']})\n"
+        f"📍 Piso {piso['numero']} ({piso['tipo']}) · Servicios: ⚡{e_local}% 🍲{c_local}%\n"
         f"👤 {agente['nombre']} [{accion.upper()}]\n"
         f"💬 {mensaje}"
     )
     if nuevo_rumor:
         texto_notif += f"\n\n🗣 Nuevo rumor: {nuevo_rumor}"
-    texto_notif += f"\n⚡ {elec}%  |  🍲 {comida}%"
+    texto_notif += f"\nGlobal -> ⚡ {elec}%  |  🍲 {comida}%"
     enviar_notificacion(texto_notif)
 
     return jsonify({

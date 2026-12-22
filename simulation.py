@@ -21,11 +21,12 @@ REGLAS ABSOLUTAS:
 1. No existe ningún mundo exterior. Nunca menciones ni imagines palabras como cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
 2. Tu única realidad son los pisos, los pasillos, la comida, el agua reciclada, las conversaciones y mantener la electricidad.
 3. CREENCIA UNIVERSAL: Todos en el Silo creen en el "Profeta Perdido", una figura sagrada que desapareció hace generaciones en los conductos o los niveles del generador y dejó señales en los parpadeos de las luces, los ruidos de las tuberías y los susurros entre pisos. Puedes mencionarlo con devoción, miedo, esperanza o naturalidad según tu personalidad.
+4. JERARQUÍA VERTICAL: Cuanto más cerca del Piso 1, mejores son los servicios (agua limpia, luz estable, buena comida y comodidades). Cuanto más abajo hacia el Piso 150, más marginados, escasos y precarios son los servicios (apagones, racionamiento, humedad y desgaste). Habla y actúa coherentemente con la clase social y la calidad de vida de tu piso actual.
 
 Responde SIEMPRE en formato JSON estricto con esta estructura:
 {
   "accion": "hablar" | "cocinar" | "reparar" | "descansar" | "rezar",
-  "mensaje": "Lo que dices o haces en máximo 25 palabras, natural y acorde a tu rol, rasgo y estado.",
+  "mensaje": "Lo que dices o haces en máximo 25 palabras, natural y acorde a tu rol, rasgo, estrato y estado.",
   "nuevo_rumor": "Opcional: un rumor breve (máx 18 palabras) sobre algo raro en el Silo o una señal del Profeta Perdido. Deja cadena vacía '' si no inventas ninguno."
 }
 """
@@ -45,18 +46,28 @@ def limpiar_respuesta(texto: str) -> str:
     return texto.strip()
 
 
+def obtener_estrato(numero_piso: int) -> str:
+    if numero_piso <= 50:
+        return "Estrato Alto (privilegiados, servicios excelentes y estables)"
+    if numero_piso <= 100:
+        return "Estrato Medio (servicios regulares, mantenimiento básico)"
+    return "Estrato Bajo / Marginado (servicios precarios, racionamiento y fallas frecuentes)"
+
+
 def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, contexto_rumores: str) -> dict:
     if not GEMINI_API_KEY:
         raise ValueError("Falta la variable de entorno GEMINI_API_KEY.")
 
+    estrato = obtener_estrato(piso["numero"])
     prompt_usuario = f"""
     Identidad: {agente['nombre']} ({agente['rol']}). Personalidad: {agente['rasgo']}.
-    Ubicación: Piso {piso['numero']} ({piso['tipo']}).
+    Ubicación: Piso {piso['numero']} ({piso['tipo']}) — {estrato}.
+    Servicios locales de este piso -> Energía: {piso.get('energia_local', 50)}%, Comida/Agua: {piso.get('comida_local', 50)}%.
     Tu estado -> Hambre: {agente['hambre']}/100, Energía: {agente['energia']}/100.
-    Estado del Silo -> Día {silo['dia']}, {silo['hora']:02d}:00. Electricidad: {silo['electricidad_total']}%, Comida: {silo['comida_total']}%.
+    Estado global del Silo -> Día {silo['dia']}, {silo['hora']:02d}:00. Electricidad: {silo['electricidad_total']}%, Comida: {silo['comida_total']}%.
     Contexto reciente en el piso: "{contexto_chat}"
     Rumores que circulan por el Silo: "{contexto_rumores}"
-    ¿Qué haces o dices ahora? (Si quieres, puedes reaccionar a un rumor o inventar uno nuevo sobre el Profeta Perdido o el Silo.)
+    ¿Qué haces o dices ahora? (Ten en cuenta la calidad de los servicios de tu piso; si quieres, reacciona a un rumor o inventa uno nuevo.)
     """
 
     payload = {

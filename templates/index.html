@@ -25,7 +25,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 
-    /* Header */
     header {
       background: #141715; border-bottom: 1px solid var(--border);
       padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
@@ -45,10 +44,8 @@
     button:disabled { opacity: 0.5; cursor: wait; }
     button.ghost { background: #252926; color: var(--text); border: 1px solid var(--border); }
 
-    /* Layout */
     main { flex: 1; display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
 
-    /* Panel izquierdo: Corte estructural del Silo */
     .silo-column {
       background: radial-gradient(circle at top, #1d211e 0%, var(--earth) 100%);
       border-right: 1px solid var(--border);
@@ -80,7 +77,6 @@
       position: relative;
       display: flex; flex-direction: column;
     }
-    /* Escaleras centrales */
     .silo-body::before {
       content: "";
       position: absolute; top: 0; bottom: 0; left: 50%; width: 22px; transform: translateX(-50%);
@@ -109,10 +105,13 @@
       z-index: 2;
       transition: background 0.15s;
     }
-    .floor-row:hover { background: rgba(250, 189, 47, 0.08); }
-    .floor-row.active { background: rgba(250, 189, 47, 0.18); box-shadow: inset 0 0 0 1px var(--talk); }
+    .floor-row.stratum-high { background: rgba(142, 192, 124, 0.045); }
+    .floor-row.stratum-mid { background: transparent; }
+    .floor-row.stratum-low { background: rgba(251, 73, 52, 0.055); }
+    .floor-row:hover { background: rgba(250, 189, 47, 0.11); }
+    .floor-row.active { background: rgba(250, 189, 47, 0.20); box-shadow: inset 0 0 0 1px var(--talk); }
     .floor-row.charla { border-left: 3px solid var(--talk); }
-    .floor-row.alerta { border-left: 3px solid var(--alert); background: rgba(251, 73, 52, 0.09); }
+    .floor-row.alerta { border-left: 3px solid var(--alert); background: rgba(251, 73, 52, 0.12); }
     .floor-row.normal { border-left: 3px solid transparent; }
 
     .f-left { display: flex; align-items: center; gap: 5px; font-size: 11px; overflow: hidden; white-space: nowrap; }
@@ -132,7 +131,6 @@
     .pip.alert { background: var(--alert); }
     .f-count { font-size: 10px; color: var(--muted); margin-left: 4px; }
 
-    /* Panel derecho: Interior y feeds */
     .detail {
       padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
       background: #121513;
@@ -141,7 +139,7 @@
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 8px; padding: 16px;
     }
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
     .badge {
       font-size: 11px; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
       background: #282c29; border: 1px solid var(--border); color: var(--muted);
@@ -150,7 +148,11 @@
     .badge.alerta { color: var(--alert); border-color: rgba(251,73,52,0.4); }
     .badge.normal { color: var(--ok); border-color: rgba(142,192,124,0.4); }
 
-    /* Corte interior del piso con personas */
+    .local-services {
+      display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+      margin-bottom: 12px; font-size: 12px; color: var(--muted);
+    }
+
     .room-stage {
       position: relative;
       min-height: 185px;
@@ -208,7 +210,6 @@
     .mini-bar { flex: 1; height: 4px; background: #2c302d; border-radius: 2px; overflow: hidden; }
     .mini-bar span { display: block; height: 100%; }
 
-    /* Feeds */
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .msg { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px; line-height: 1.4; }
     .msg:last-child { border-bottom: none; }
@@ -238,13 +239,12 @@
   </header>
 
   <main>
-    <!-- Estructura vertical del silo -->
     <aside class="silo-column">
       <div class="quick-nav">
         <button class="ghost" onclick="irPiso(1)">P1</button>
         <button class="ghost" onclick="irPiso(10)">Hidro</button>
-        <button class="ghost" onclick="irPiso(45)">P45</button>
-        <button class="ghost" onclick="irPiso(100)">P100</button>
+        <button class="ghost" onclick="irPiso(75)">Medio</button>
+        <button class="ghost" onclick="irPiso(120)">Bajo</button>
         <button class="ghost" onclick="irPiso(145)">Gen</button>
         <input id="jumpInput" type="number" min="1" max="150" placeholder="P#" onkeydown="if(event.key==='Enter') irPiso(Number(this.value))" />
       </div>
@@ -254,7 +254,6 @@
       </div>
     </aside>
 
-    <!-- Vista detallada del piso y feeds -->
     <section class="detail">
       <div class="card" id="pisoInfo">
         <div class="card-header">
@@ -262,7 +261,7 @@
           <span class="badge normal">150 niveles</span>
         </div>
         <p style="color:var(--muted); font-size:13px;">
-          Haz clic en cualquier nivel del corte vertical a la izquierda para inspeccionar la sala, las personas presentes y su historial reciente.
+          Haz clic en cualquier nivel del corte vertical a la izquierda para inspeccionar la sala, sus servicios locales y las personas presentes.
         </p>
       </div>
 
@@ -271,6 +270,14 @@
           <div class="card-header">
             <h3>Rumores activos</h3>
             <span class="badge charla">Profeta Perdido</span>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input id="rumorInput" type="text" placeholder="Susurra un rumor como el Profeta Perdido..."
+              style="flex:1; background:#141715; border:1px solid var(--border); color:var(--text); padding:7px 9px; border-radius:4px; font-size:12px;"
+              onkeydown="if(event.key==='Enter') enviarRumor()" />
+            <input id="rumorPiso" type="number" min="1" max="150" value="148" title="Piso de origen"
+              style="width:54px; background:#141715; border:1px solid var(--border); color:var(--text); padding:7px 6px; border-radius:4px; font-size:12px;" />
+            <button id="rumorBtn" onclick="enviarRumor()">Susurrar</button>
           </div>
           <div id="rumorsFeed"></div>
         </div>
@@ -295,27 +302,27 @@
       Agronomo: '#8ec07c'
     };
 
+    function infoEstrato(num) {
+      if (num <= 50) return { label: 'Estrato Alto', cls: 'normal', rowCls: 'stratum-high' };
+      if (num <= 100) return { label: 'Estrato Medio', cls: 'charla', rowCls: 'stratum-mid' };
+      return { label: 'Marginado', cls: 'alerta', rowCls: 'stratum-low' };
+    }
+
     function crearAvatarSVG(rol, accion) {
       const suit = COLOR_ROL[rol] || '#a89984';
       const head = '#ebdbb2';
       const visor = accion === 'rezar' ? '#fabd2f' : '#1d2021';
       return `
         <svg class="person-avatar ${accion || ''}" viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg">
-          <!-- Aura de oración -->
           ${accion === 'rezar' ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
-          <!-- Cabeza -->
           <circle cx="23" cy="14" r="8" fill="${head}" />
           <rect x="17" y="12" width="12" height="4" rx="2" fill="${visor}" />
-          <!-- Torso / Overol -->
           <path d="M12 28 C12 23, 34 23, 34 28 L36 46 L10 46 Z" fill="${suit}" />
-          <!-- Franja del silo -->
           <rect x="17" y="31" width="12" height="3" rx="1" fill="#1d2021" opacity="0.55" />
-          <!-- Brazos -->
           ${accion === 'rezar'
             ? `<path d="M12 29 L19 23 M34 29 L27 23" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>`
             : `<path d="M11 29 L8 42 M35 29 L38 42" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>`
           }
-          <!-- Piernas -->
           <rect x="14" y="45" width="7" height="15" rx="3" fill="#282828" />
           <rect x="25" y="45" width="7" height="15" rx="3" fill="#282828" />
         </svg>
@@ -327,6 +334,44 @@
       if (tipo === 'Hidroponia') return '🌿 HIDROPONÍA';
       if (tipo === 'Cocina') return '🍲 COCINA';
       return '🛏 VIVIENDA';
+    }
+
+    async function enviarRumor() {
+      const input = document.getElementById('rumorInput');
+      const pisoInput = document.getElementById('rumorPiso');
+      const btn = document.getElementById('rumorBtn');
+      const texto = input.value.trim();
+      if (!texto) return;
+
+      let key = localStorage.getItem('silo_cron_key') || '';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/rumor', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(key ? { 'X-Cron-Key': key } : {})
+          },
+          body: JSON.stringify({ texto, piso_origen: Number(pisoInput.value) || 148 })
+        });
+        const data = await res.json();
+        if (res.status === 401) {
+          const nueva = prompt('Ingresa la clave CRON_SECRET:');
+          if (nueva) {
+            localStorage.setItem('silo_cron_key', nueva.trim());
+            btn.disabled = false;
+            return enviarRumor();
+          }
+          alert('Error: ' + data.error);
+        } else if (data.ok) {
+          input.value = '';
+          await cargarEstado();
+        } else {
+          alert('Error: ' + data.error);
+        }
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function cargarEstado() {
@@ -346,12 +391,13 @@
 
       const shaft = document.getElementById('shaft');
       shaft.innerHTML = data.pisos.map(p => {
+        const est = infoEstrato(p.numero);
         const count = agentesPorPiso[p.numero] || 0;
         const pipClass = p.estado === 'alerta' ? 'alert' : (p.estado === 'charla' ? 'talk' : '');
         const pips = Array.from({ length: Math.min(count, 4) })
           .map(() => `<span class="pip ${pipClass}"></span>`).join('');
         return `
-          <div id="floor-${p.numero}" class="floor-row ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
+          <div id="floor-${p.numero}" class="floor-row ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
             <div class="f-left">
               <span class="f-num">P${p.numero}</span>
               <span class="f-type">${p.tipo}</span>
@@ -365,14 +411,20 @@
         `;
       }).join('');
 
+      const horaAbs = data.hora_abs ?? (s.dia * 24 + s.hora);
       document.getElementById('rumorsFeed').innerHTML = data.rumores && data.rumores.length
-        ? data.rumores.map(r => `
-            <div class="msg">
-              <strong>P${r.piso_origen} · ${r.creado_por}</strong>
-              <span class="tag">x${r.menciones} menciones · D${r.dia} ${String(r.hora).padStart(2,'0')}:00</span>
-              <div>${r.texto}</div>
-            </div>
-          `).join('')
+        ? data.rumores.map(r => {
+            const pendiente = (r.visible_desde_hora || 0) > horaAbs;
+            const estadoTag = pendiente
+              ? `<span class="tag" style="color:var(--alert);">⏳ Se revelará en D${Math.floor(r.visible_desde_hora/24)} ${String(r.visible_desde_hora%24).padStart(2,'0')}:00</span>`
+              : `<span class="tag">x${r.menciones} menciones · D${r.dia} ${String(r.hora).padStart(2,'0')}:00</span>`;
+            return `
+              <div class="msg" style="${pendiente ? 'opacity:0.75;' : ''}">
+                <strong>P${r.piso_origen} · ${r.creado_por}</strong>${estadoTag}
+                <div>${r.texto}</div>
+              </div>
+            `;
+          }).join('')
         : '<div style="color:var(--muted); font-size:13px;">Aún no circulan rumores nuevos sobre el Profeta Perdido.</div>';
 
       document.getElementById('globalFeed').innerHTML = data.ultimos.length
@@ -392,8 +444,10 @@
       const res = await fetch(`/api/piso/${num}`);
       if (!res.ok) return;
       const data = await res.json();
+      const est = infoEstrato(data.piso.numero);
+      const eLocal = data.piso.energia_local ?? 50;
+      const cLocal = data.piso.comida_local ?? 50;
 
-      // Mapear último mensaje por agente para mostrarlo como burbuja sobre su personaje
       const ultimoPorAgente = {};
       for (const m of data.mensajes) {
         if (!ultimoPorAgente[m.agente_nombre]) {
@@ -439,7 +493,15 @@
             <h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3>
             <span style="font-size:11px; color:var(--muted);">${data.agentes.length} habitante(s) presente(s)</span>
           </div>
-          <span class="badge ${data.piso.estado}">${data.piso.estado}</span>
+          <div style="display:flex; gap:6px;">
+            <span class="badge ${est.cls}">${est.label}</span>
+            <span class="badge ${data.piso.estado}">${data.piso.estado}</span>
+          </div>
+        </div>
+
+        <div class="local-services">
+          <div>⚡ Energía local <strong style="color:var(--text)">${eLocal}%</strong><span class="bar-wrap"><span class="bar" style="width:${eLocal}%; background:${eLocal < 35 ? 'var(--alert)' : 'var(--talk)'}"></span></span></div>
+          <div>🍲 Comida/Agua <strong style="color:var(--text)">${cLocal}%</strong><span class="bar-wrap"><span class="bar" style="width:${cLocal}%; background:${cLocal < 35 ? 'var(--alert)' : 'var(--ok)'}"></span></span></div>
         </div>
 
         <div class="room-stage type-${data.piso.tipo}">
