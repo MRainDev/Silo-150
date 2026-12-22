@@ -8,8 +8,8 @@ CREATE TABLE IF NOT EXISTS estado_silo (
 
 CREATE TABLE IF NOT EXISTS pisos (
     numero INTEGER PRIMARY KEY,
-    tipo TEXT NOT NULL, -- 'Generador', 'Hidroponia', 'Cocina', 'Vivienda'
-    estado TEXT DEFAULT 'normal', -- 'normal', 'charla', 'alerta'
+    tipo TEXT NOT NULL,
+    estado TEXT DEFAULT 'normal',
     energia_local INTEGER DEFAULT 100,
     comida_local INTEGER DEFAULT 100
 );
@@ -17,10 +17,10 @@ CREATE TABLE IF NOT EXISTS pisos (
 CREATE TABLE IF NOT EXISTS agentes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL,
-    rol TEXT NOT NULL, -- 'Tecnico', 'Cocinero', 'Agronomo'
+    rol TEXT NOT NULL,
     piso_actual INTEGER NOT NULL,
-    hambre INTEGER DEFAULT 20,   -- 0 = lleno, 100 = critico
-    energia INTEGER DEFAULT 80,  -- 0 = agotado, 100 = descansado
+    hambre INTEGER DEFAULT 20,
+    energia INTEGER DEFAULT 80,
     rasgo TEXT NOT NULL,
     FOREIGN KEY (piso_actual) REFERENCES pisos(numero)
 );
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS mensajes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     piso INTEGER NOT NULL,
     agente_nombre TEXT NOT NULL,
-    accion TEXT NOT NULL, -- 'hablar', 'cocinar', 'reparar', 'descansar'
+    accion TEXT NOT NULL,
     contenido TEXT NOT NULL,
     dia INTEGER NOT NULL,
     hora INTEGER NOT NULL,
