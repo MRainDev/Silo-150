@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS rumores (
     menciones INTEGER DEFAULT 1,
     dia INTEGER NOT NULL,
     hora INTEGER NOT NULL,
+    visible_desde_hora INTEGER DEFAULT 0,
+    tipo_efecto TEXT DEFAULT 'tension',
+    efecto_aplicado INTEGER DEFAULT 0,
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -302,6 +302,14 @@
       Agronomo: '#8ec07c'
     };
 
+    const ICONO_EFECTO = {
+      energia: '⚡ Energía',
+      comida: '🍲 Comida',
+      fe: '✨ Fe',
+      panico: '🚨 Pánico',
+      tension: '💬 Tensión'
+    };
+
     function infoEstrato(num) {
       if (num <= 50) return { label: 'Estrato Alto', cls: 'normal', rowCls: 'stratum-high' };
       if (num <= 100) return { label: 'Estrato Medio', cls: 'charla', rowCls: 'stratum-mid' };
@@ -415,9 +423,10 @@
       document.getElementById('rumorsFeed').innerHTML = data.rumores && data.rumores.length
         ? data.rumores.map(r => {
             const pendiente = (r.visible_desde_hora || 0) > horaAbs;
+            const efLabel = ICONO_EFECTO[r.tipo_efecto] || '💬 Tensión';
             const estadoTag = pendiente
               ? `<span class="tag" style="color:var(--alert);">⏳ Se revelará en D${Math.floor(r.visible_desde_hora/24)} ${String(r.visible_desde_hora%24).padStart(2,'0')}:00</span>`
-              : `<span class="tag">x${r.menciones} menciones · D${r.dia} ${String(r.hora).padStart(2,'0')}:00</span>`;
+              : `<span class="tag">${efLabel} · ${r.efecto_aplicado ? '🌍 150 pisos' : 'x' + r.menciones}</span>`;
             return `
               <div class="msg" style="${pendiente ? 'opacity:0.75;' : ''}">
                 <strong>P${r.piso_origen} · ${r.creado_por}</strong>${estadoTag}
