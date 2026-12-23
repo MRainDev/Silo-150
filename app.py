@@ -9,11 +9,6 @@ import urllib.error
 from flask import Flask, jsonify, render_template, request
 from simulation import pensar_agente
 
-try:
-    import libsql_client
-except ImportError:
-    libsql_client = None
-
 app = Flask(__name__)
 DB_PATH = os.environ.get("DB_PATH", "silo.db")
 TURSO_URL = os.environ.get("TURSO_DATABASE_URL")
@@ -64,20 +59,76 @@ RUMORES_ALEATORIOS = [
 
 
 class DB:
-    """Capa unificada compatible con Turso (libSQL) y SQLite local."""
+    """Capa unificada compatible con Turso (/v2/pipeline directo) y SQLite local."""
     def __init__(self):
-        self.es_turso = bool(TURSO_URL and TURSO_TOKEN and libsql_client)
+        self.es_turso = bool(TURSO_URL and TURSO_TOKEN)
         if self.es_turso:
-            url = TURSO_URL.replace("libsql://", "https://")
-            self.conn = libsql_client.create_client_sync(url=url, auth_token=TURSO_TOKEN)
+            self.url = TURSO_URL.replace("libsql://", "https://").rstrip("/") + "/v2/pipeline"
+            self.conn = None
         else:
             self.conn = sqlite3.connect(DB_PATH)
             self.conn.row_factory = sqlite3.Row
 
+    @staticmethod
+    def _encode_arg(val):
+        if val is None:
+            return {"type": "null"}
+        if isinstance(val, bool):
+            return {"type": "integer", "value": "1" if val else "0"}
+        if isinstance(val, int):
+            return {"type": "integer", "value": str(val)}
+        if isinstance(val, float):
+            return {"type": "float", "value": val}
+        return {"type": "text", "value": str(val)}
+
+    @staticmethod
+    def _decode_val(cell):
+        t = cell.get("type")
+        if t == "null":
+            return None
+        if t == "integer":
+            return int(cell["value"])
+        if t == "float":
+            return float(cell["value"])
+        return cell.get("value")
+
+    def _turso_exec(self, sql, params=()):
+        stmt = {"sql": sql}
+        if params:
+            stmt["args"] = [self._encode_arg(p) for p in params]
+
+        body = json.dumps({
+            "requests": [
+                {"type": "execute", "stmt": stmt},
+                {"type": "close"}
+            ]
+        }).encode("utf-8")
+
+        req = urllib.request.Request(
+            self.url,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {TURSO_TOKEN}",
+                "Content-Type": "application/json"
+            }
+        )
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode("utf-8"))
+
+        res = data["results"][0]
+        if res.get("type") == "error":
+            err_msg = res.get("error", {}).get("message", "Error SQL en Turso")
+            raise RuntimeError(err_msg)
+        return res["response"]["result"]
+
     def query_all(self, sql, params=()):
         if self.es_turso:
-            rs = self.conn.execute(sql, list(params))
-            return [dict(zip(rs.columns, row)) for row in rs.rows]
+            result = self._turso_exec(sql, params)
+            cols = [c["name"] for c in result.get("cols", [])]
+            return [
+                {cols[i]: self._decode_val(cell) for i, cell in enumerate(row)}
+                for row in result.get("rows", [])
+            ]
         rows = self.conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
 
@@ -87,16 +138,17 @@ class DB:
 
     def execute(self, sql, params=()):
         if self.es_turso:
-            self.conn.execute(sql, list(params))
+            self._turso_exec(sql, params)
         else:
             self.conn.execute(sql, params)
 
     def commit(self):
-        if not self.es_turso:
+        if not self.es_turso and self.conn:
             self.conn.commit()
 
     def close(self):
-        self.conn.close()
+        if not self.es_turso and self.conn:
+            self.conn.close()
 
 
 def invalidar_cache():
@@ -366,42 +418,28 @@ if not (TURSO_URL and TURSO_TOKEN) or os.environ.get("AUTO_INIT_DB") == "1":
     init_db()
 
 
-@app.route("/admin/check-turso")
-def check_turso():
-    if not autorizar():
-        return jsonify({"ok": False, "error": "No autorizado"}), 401
-    if not (TURSO_URL and TURSO_TOKEN):
-        return jsonify({"ok": False, "error": "Faltan TURSO_DATABASE_URL o TURSO_AUTH_TOKEN"})
-    url = TURSO_URL.replace("libsql://", "https://").rstrip("/") + "/v2/pipeline"
-    body = json.dumps({
-        "requests": [
-            {"type": "execute", "stmt": {"sql": "SELECT 1 AS ok"}},
-            {"type": "close"}
-        ]
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {TURSO_TOKEN}",
-            "Content-Type": "application/json"
-        }
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as r:
-            return jsonify({"status": r.status, "body": json.loads(r.read().decode("utf-8"))})
-    except urllib.error.HTTPError as e:
-        return jsonify({"status": e.code, "error": e.read().decode("utf-8", errors="ignore")}), 500
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
 @app.route("/admin/init", methods=["POST", "GET"])
 def admin_init():
     if not autorizar():
         return jsonify({"ok": False, "error": "No autorizado"}), 401
     init_db()
     return jsonify({"ok": True, "msg": "Base de datos inicializada/migrada."})
+
+
+@app.route("/admin/check-turso")
+def check_turso():
+    if not autorizar():
+        return jsonify({"ok": False, "error": "No autorizado"}), 401
+    if not (TURSO_URL and TURSO_TOKEN):
+        return jsonify({"ok": False, "error": "Faltan TURSO_DATABASE_URL o TURSO_AUTH_TOKEN"})
+    db = DB()
+    try:
+        res = db.query_one("SELECT 1 AS ok")
+        db.close()
+        return jsonify({"ok": True, "result": res})
+    except Exception as e:
+        db.close()
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 @app.route("/")
