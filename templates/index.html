@@ -3,29 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Silo 150 — Vista 3D</title>
+  <title>SILO 150 — Registro Central</title>
   <style>
     :root {
-      --bg: #0b0d0c;
-      --panel: rgba(20, 23, 21, 0.92);
-      --border: #2f3530;
-      --text: #ebdbb2;
-      --muted: #928374;
-      --ok: #8ec07c;
-      --talk: #fabd2f;
-      --alert: #fb4934;
-      --hydro: #83a598;
-      --kitchen: #fe8019;
-      --gen: #d3869b;
-      --tilt-y: -12deg;
+      --bg: #080a0b;
+      --bg-steel: #101415;
+      --panel: rgba(14, 17, 19, 0.96);
+      --card: #121618;
+      --border: #2a3134;
+      --border-hi: #414b4f;
+      --text: #dde2df;
+      --muted: #849093;
+      --amber: #d89b3c;
+      --amber-glow: rgba(216, 155, 60, 0.35);
+      --screen: #6ea397;
+      --ok: #78a883;
+      --alert: #c9483b;
+      --alert-glow: rgba(201, 72, 59, 0.4);
+      --rust: #c86d3b;
+      --judicial: #8f9ca3;
+      --ti: #6a8ea6;
+      --tilt-y: -10deg;
       --zoom: 1;
+      --power-dim: 1;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, Menlo, monospace;
+    }
+
     body {
       background:
-        radial-gradient(circle at 38% 12%, rgba(142, 192, 124, 0.08) 0%, transparent 40%),
-        radial-gradient(circle at 38% 88%, rgba(251, 73, 52, 0.08) 0%, transparent 45%),
+        radial-gradient(ellipse at 32% 8%, rgba(110, 163, 151, 0.08) 0%, transparent 42%),
+        radial-gradient(ellipse at 32% 94%, rgba(200, 109, 59, 0.14) 0%, transparent 48%),
         var(--bg);
       color: var(--text);
       height: 100vh;
@@ -34,346 +47,614 @@
       overflow: hidden;
     }
 
-    /* HUD superior compacto */
+    /* Textura sutil de película/grano industrial */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0.04;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.25) 0px, rgba(255,255,255,0.25) 1px, transparent 1px, transparent 3px);
+    }
+
+    /* HEADER / PANEL SUPERIOR DE MONITOREO */
     header {
-      background: rgba(14, 17, 15, 0.9);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 9px 16px;
+      background: linear-gradient(180deg, #171c1e 0%, #0e1113 100%);
+      border-bottom: 1px solid var(--border-hi);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.65);
+      padding: 8px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      z-index: 20;
+      z-index: 30;
     }
-    .brand { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+    }
     .brand-dot {
-      width: 9px; height: 9px; border-radius: 50%;
-      background: var(--ok); box-shadow: 0 0 10px var(--ok);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+      animation: beacon 3.6s ease-in-out infinite;
     }
-    .stats { display: flex; gap: 13px; align-items: center; font-size: 11px; flex-wrap: wrap; }
+    .brand strong { font-size: 14px; letter-spacing: 2px; color: #f0f3f1; }
+    .brand-sub {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+    }
+
+    @keyframes beacon {
+      0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--amber); }
+      50% { opacity: 0.45; box-shadow: 0 0 3px var(--amber); }
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      flex-wrap: wrap;
+    }
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+    }
+    .stat-item strong { color: var(--text); font-weight: 700; }
     .bar-wrap {
-      width: 54px; height: 6px; background: #232724; border-radius: 3px;
-      overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 4px;
+      width: 44px;
+      height: 5px;
+      background: #1b2022;
+      border: 1px solid #2b3235;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
     }
-    .bar { height: 100%; transition: width 0.35s ease; }
+    .bar { height: 100%; transition: width 0.45s ease; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
 
     button {
-      background: var(--talk); color: #141615; border: none; padding: 6px 11px;
-      border-radius: 5px; font-weight: 700; font-size: 11px; cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      background: var(--amber);
+      color: #0e1011;
+      border: 1px solid #b57e27;
+      padding: 6px 11px;
+      border-radius: 3px;
+      font-weight: 800;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: filter 0.15s ease, transform 0.1s ease, background 0.2s ease;
     }
-    button:hover { opacity: 0.92; }
+    button:hover { filter: brightness(1.08); }
     button:active { transform: scale(0.97); }
     button:disabled { opacity: 0.5; cursor: wait; }
     button.ghost {
-      background: #202421; color: var(--text); border: 1px solid var(--border);
+      background: #181d1f;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.ghost:hover { border-color: var(--amber); color: #fff; }
+    button.ghost.on {
+      background: rgba(110, 163, 151, 0.18);
+      border-color: var(--screen);
+      color: #b7dbd2;
     }
 
-    /* Layout principal: Silo 3D protagonista + Panel lateral */
+    /* LAYOUT PRINCIPAL */
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: 1fr 390px;
+      grid-template-columns: 1fr 415px;
       overflow: hidden;
       position: relative;
     }
 
-    /* Escenario 3D */
+    /* ESCENARIO DEL POZO 3D */
     .stage-3d {
       position: relative;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       background:
-        linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px),
-        radial-gradient(ellipse at center, #181c19 0%, #0b0d0c 72%);
-      background-size: 36px 36px, 36px 36px, 100% 100%;
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 40px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 40px),
+        radial-gradient(ellipse at center, #14191b 0%, #07090a 78%);
+    }
+
+    .stage-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      box-shadow: inset 0 0 110px rgba(0, 0, 0, 0.9);
+      transition: background 0.6s ease;
+    }
+    .stage-3d.low-power .stage-vignette {
+      background: rgba(0, 0, 0, 0.42);
+      animation: powerFlicker 5s infinite;
+    }
+    @keyframes powerFlicker {
+      0%, 92%, 100% { opacity: 1; }
+      94% { opacity: 0.72; }
+      95% { opacity: 0.96; }
+      97% { opacity: 0.58; }
+    }
+
+    /* Partículas de polvo cayendo en el pozo */
+    .dust-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+      opacity: 0.28;
+    }
+    .dust-layer span {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      border-radius: 50%;
+      background: #c8cfc9;
+      animation: drift linear infinite;
+    }
+    @keyframes drift {
+      from { transform: translateY(-20px) translateX(0); opacity: 0; }
+      20% { opacity: 0.7; }
+      80% { opacity: 0.5; }
+      to { transform: translateY(105vh) translateX(18px); opacity: 0; }
     }
 
     .stage-hud-top {
-      position: absolute; top: 12px; left: 14px; right: 14px;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      pointer-events: none; z-index: 15; flex-wrap: wrap;
+      position: absolute;
+      top: 11px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 18;
+      flex-wrap: wrap;
     }
+
     .hud-pill {
       pointer-events: auto;
-      background: rgba(16, 19, 17, 0.85);
+      background: rgba(12, 15, 17, 0.9);
       backdrop-filter: blur(8px);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 8px;
+      border-radius: 3px;
+      padding: 5px 7px;
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      gap: 5px;
+      font-size: 10px;
+      color: var(--muted);
+      box-shadow: 0 8px 22px rgba(0,0,0,0.6);
     }
+    .hud-pill button { padding: 4px 7px; font-size: 9px; }
     .hud-pill input[type="number"] {
-      width: 52px; background: #101311; border: 1px solid var(--border);
-      color: var(--text); padding: 4px 6px; border-radius: 4px; font-size: 11px;
+      width: 48px;
+      background: #0b0e0f;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 3px 5px;
+      border-radius: 2px;
+      font-size: 10px;
     }
     .hud-pill input[type="range"] {
-      width: 72px; accent-color: var(--talk); cursor: pointer;
+      width: 68px;
+      accent-color: var(--amber);
+      cursor: pointer;
     }
 
     .shaft-scroll {
       flex: 1;
       overflow-y: auto;
       overflow-x: hidden;
-      padding: 68px 24px 90px;
+      padding: 66px 26px 96px;
       scroll-behavior: smooth;
-      /* Sombra de profundidad vertical: arriba más claro, abajo más abisal */
       background: linear-gradient(
         180deg,
-        rgba(142, 192, 124, 0.06) 0%,
-        rgba(11, 13, 12, 0.15) 35%,
-        rgba(0, 0, 0, 0.72) 100%
+        rgba(110, 163, 151, 0.08) 0%,
+        rgba(10, 13, 14, 0.08) 24%,
+        rgba(8, 10, 11, 0.45) 68%,
+        rgba(200, 109, 59, 0.12) 96%,
+        rgba(0, 0, 0, 0.85) 100%
       );
     }
+    .shaft-scroll::-webkit-scrollbar { width: 8px; }
+    .shaft-scroll::-webkit-scrollbar-track { background: #0a0c0d; }
+    .shaft-scroll::-webkit-scrollbar-thumb { background: #2c3437; border-radius: 4px; }
+    .shaft-scroll::-webkit-scrollbar-thumb:hover { background: var(--amber); }
 
-    /* Estructura sin rotateX para que el scroll NO haga zoom */
     .silo-world {
       width: 100%;
-      max-width: 560px;
+      max-width: 610px;
       margin: 0 auto;
       position: relative;
       transform-style: preserve-3d;
-      transform: perspective(1600px) scale(var(--zoom)) rotateY(var(--tilt-y));
+      transform: perspective(1700px) scale(var(--zoom)) rotateY(var(--tilt-y));
       transform-origin: center center;
       transition: transform 0.25s ease-out;
     }
 
-    /* Columna central / ducto del elevador iluminado */
-    .core-beam {
+    /* ESCALERA DE CARACOL CENTRAL */
+    .spiral-core {
       position: absolute;
-      top: 34px;
-      bottom: 24px;
+      top: 112px;
+      bottom: 52px;
       left: 50%;
-      width: 24px;
-      transform: translateX(-50%) translateZ(10px);
-      background:
-        repeating-linear-gradient(
-          180deg,
-          rgba(250, 189, 47, 0.14) 0px,
-          rgba(250, 189, 47, 0.14) 2px,
-          transparent 2px,
-          transparent 24px
-        ),
-        linear-gradient(
-          90deg,
-          rgba(0,0,0,0.45) 0%,
-          rgba(250, 189, 47, 0.16) 50%,
-          rgba(0,0,0,0.45) 100%
-        );
-      border-left: 1px solid rgba(235, 219, 178, 0.22);
-      border-right: 1px solid rgba(235, 219, 178, 0.22);
-      box-shadow: 0 0 26px rgba(250, 189, 47, 0.16);
+      width: 68px;
+      transform: translateX(-50%) translateZ(14px);
       pointer-events: none;
-      z-index: 4;
+      z-index: 6;
+      opacity: 0.92;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='68' height='64' viewBox='0 0 68 64'%3E%3Cdefs%3E%3ClinearGradient id='col' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%230c0e0f'/%3E%3Cstop offset='0.45' stop-color='%23252c2f'/%3E%3Cstop offset='1' stop-color='%23080a0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='29' y='0' width='10' height='64' fill='url(%23col)' stroke='%233d4649' stroke-width='0.6'/%3E%3Cpath d='M8 6 Q34 22 60 22' fill='none' stroke='%23181c1e' stroke-width='6'/%3E%3Cpath d='M8 6 Q34 22 60 22' fill='none' stroke='%23566165' stroke-width='1.5' stroke-dasharray='4 3'/%3E%3Cpath d='M60 38 Q34 54 8 54' fill='none' stroke='%230e1112' stroke-width='6'/%3E%3Cpath d='M60 38 Q34 54 8 54' fill='none' stroke='%238c703c' stroke-width='1.4' stroke-dasharray='3 4'/%3E%3Ccircle cx='34' cy='22' r='2.1' fill='%23d89b3c' opacity='0.85'/%3E%3Ccircle cx='34' cy='54' r='1.7' fill='%23d89b3c' opacity='0.55'/%3E%3C/svg%3E");
+      background-repeat: repeat-y;
+      background-position: center top;
+      filter: drop-shadow(0 0 12px rgba(216, 155, 60, 0.2));
     }
 
+    /* CÚPULA Y ESCLUSA SUPERIOR + MINI PANTALLA */
     .silo-dome {
-      height: 38px;
-      border-radius: 50% 50% 6px 6px / 100% 100% 10% 10%;
-      background: linear-gradient(180deg, #4f4a45 0%, #2a2d2b 65%, #171918 100%);
-      border: 2px solid #5c5750;
-      border-bottom: 4px solid #0e100f;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 9px;
-      letter-spacing: 2.5px;
-      color: var(--text);
-      text-shadow: 0 1px 4px #000;
-      transform: translateZ(14px);
+      position: relative;
+      border-radius: 56% 56% 4px 4px / 65% 65% 6% 6%;
+      background:
+        repeating-linear-gradient(90deg, transparent 0, transparent 42px, rgba(0,0,0,0.28) 43px),
+        linear-gradient(180deg, #3c4346 0%, #222729 58%, #101314 100%);
+      border: 2px solid #525c60;
+      border-bottom: 5px solid #090b0c;
+      padding: 16px 18px 10px;
+      text-align: center;
+      transform: translateZ(16px);
       box-shadow:
-        0 10px 26px rgba(0, 0, 0, 0.78),
-        inset 0 6px 14px rgba(255, 255, 255, 0.08);
+        0 14px 32px rgba(0, 0, 0, 0.85),
+        inset 0 8px 18px rgba(255, 255, 255, 0.06);
       margin-bottom: 2px;
+      cursor: pointer;
+    }
+    .dome-label {
+      font-size: 9px;
+      letter-spacing: 2.6px;
+      color: #c5ced0;
+      margin-bottom: 8px;
+      text-shadow: 0 1px 4px #000;
+    }
+    .mini-screen {
+      max-width: 240px;
+      height: 54px;
+      margin: 0 auto;
+      border: 2px solid #455153;
+      border-radius: 3px;
+      background: #17211f;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 18px rgba(110, 163, 151, 0.2), inset 0 0 16px rgba(0,0,0,0.65);
+    }
+    .mini-screen svg { width: 100%; height: 100%; display: block; }
+    .mini-screen-dust {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle, rgba(132, 120, 98, 0.72), rgba(74, 68, 56, 0.88));
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+    .mini-screen-tag {
+      position: absolute;
+      bottom: 2px;
+      right: 5px;
+      font-size: 8px;
+      color: #b8d8d0;
+      background: rgba(8, 12, 12, 0.72);
+      padding: 1px 4px;
+      letter-spacing: 0.8px;
     }
 
-    /* Pozo trasero y muros de concreto para dar sensación de túnel profundo */
+    /* MUROS DEL POZO DE CONCRETO */
     .silo-stack {
       position: relative;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       padding: 10px 14px 18px;
       transform-style: preserve-3d;
       background:
         repeating-linear-gradient(
           90deg,
           transparent 0px,
-          transparent 38px,
-          rgba(255, 255, 255, 0.015) 39px,
-          rgba(255, 255, 255, 0.015) 40px
+          transparent 44px,
+          rgba(255, 255, 255, 0.015) 45px,
+          rgba(255, 255, 255, 0.015) 46px
         ),
         linear-gradient(
           90deg,
-          #090b0a 0%,
-          #161917 18%,
-          #1b1f1c 50%,
-          #121513 82%,
-          #070808 100%
+          #060809 0%,
+          #121618 16%,
+          #1a1f21 50%,
+          #101315 84%,
+          #050607 100%
         );
-      border-left: 14px solid #2b2f2c;
-      border-right: 14px solid #151816;
+      border-left: 16px solid #282e31;
+      border-right: 16px solid #131719;
       box-shadow:
-        -12px 0 0 #171a18,
-        12px 0 0 #0b0d0c,
-        -34px 10px 60px rgba(0, 0, 0, 0.78),
-        34px 10px 60px rgba(0, 0, 0, 0.88),
-        inset 18px 0 36px rgba(0, 0, 0, 0.82),
-        inset -18px 0 36px rgba(0, 0, 0, 0.88);
+        -12px 0 0 #121618,
+        12px 0 0 #070809,
+        -38px 10px 68px rgba(0, 0, 0, 0.88),
+        38px 10px 68px rgba(0, 0, 0, 0.92),
+        inset 22px 0 38px rgba(0, 0, 0, 0.86),
+        inset -22px 0 38px rgba(0, 0, 0, 0.9);
     }
 
     .stratum-divider {
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       font-size: 9px;
       letter-spacing: 2px;
-      padding: 5px 0;
-      margin: 5px 4px;
-      color: var(--muted);
-      border-top: 1px dashed rgba(235, 219, 178, 0.16);
-      transform: translateZ(12px);
+      padding: 6px 10px;
+      margin: 7px 2px 3px;
+      color: #c5ced0;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      border-bottom: 1px solid rgba(0,0,0,0.65);
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(216, 155, 60, 0.07) 0px,
+          rgba(216, 155, 60, 0.07) 6px,
+          transparent 6px,
+          transparent 12px
+        ),
+        #151a1c;
+      transform: translateZ(14px);
+    }
+    .stratum-divider.zone-low {
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(200, 109, 59, 0.14) 0px,
+          rgba(200, 109, 59, 0.14) 6px,
+          transparent 6px,
+          transparent 12px
+        ),
+        #191412;
+      color: #e6b89c;
     }
 
-    /* Cada piso como losa 3D que sobresale del pozo oscuro */
+    /* LOSA DE CADA PISO */
     .floor-slab {
       position: relative;
       display: grid;
-      grid-template-columns: 1fr 76px 1fr;
+      grid-template-columns: 1fr 84px 1fr;
       align-items: center;
-      min-height: 28px;
-      padding: 4px 12px;
-      border-radius: 3px;
+      min-height: 29px;
+      padding: 4px 10px;
+      border-radius: 2px;
       cursor: pointer;
       transform-style: preserve-3d;
-      background: linear-gradient(90deg, #1d221f 0%, #2b302c 48%, #151816 100%);
-      border: 1px solid #39403a;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      border-bottom: 4px solid #0b0d0c;
+      background: linear-gradient(90deg, #1b2022 0%, #242a2d 46%, #131719 100%);
+      border: 1px solid #30373a;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      border-bottom: 4px solid #090b0c;
       box-shadow:
-        0 3px 0 #0e100f,
-        0 8px 14px rgba(0, 0, 0, 0.65),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07),
-        inset 0 -4px 8px rgba(0, 0, 0, 0.45);
-      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        0 3px 0 #0a0c0d,
+        0 8px 14px rgba(0, 0, 0, 0.68),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     }
 
-    .floor-slab::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 2px;
-      pointer-events: none;
-      background: linear-gradient(90deg, rgba(255,255,255,0.03), transparent 35%, rgba(0,0,0,0.28));
-    }
-
-    .floor-slab.stratum-high { border-left: 4px solid rgba(142, 192, 124, 0.65); }
-    .floor-slab.stratum-mid  { border-left: 4px solid rgba(250, 189, 47, 0.45); }
-    .floor-slab.stratum-low  { border-left: 4px solid rgba(251, 73, 52, 0.55); }
+    .floor-slab.stratum-high { border-left: 4px solid rgba(110, 163, 151, 0.72); }
+    .floor-slab.stratum-mid  { border-left: 4px solid rgba(216, 155, 60, 0.58); }
+    .floor-slab.stratum-low  { border-left: 4px solid rgba(200, 109, 59, 0.78); }
 
     .floor-slab.charla {
       box-shadow:
-        0 3px 0 #0e100f,
-        0 0 14px rgba(250, 189, 47, 0.28),
-        inset 0 0 10px rgba(250, 189, 47, 0.08);
+        0 3px 0 #0a0c0d,
+        0 0 14px rgba(216, 155, 60, 0.25),
+        inset 0 0 10px rgba(216, 155, 60, 0.08);
     }
     .floor-slab.alerta {
-      border-color: rgba(251, 73, 52, 0.75);
+      border-color: rgba(201, 72, 59, 0.85);
       box-shadow:
-        0 3px 0 #260d0b,
-        0 0 16px rgba(251, 73, 52, 0.38),
-        inset 0 0 12px rgba(251, 73, 52, 0.14);
+        0 3px 0 #240c0a,
+        0 0 16px rgba(201, 72, 59, 0.36),
+        inset 0 0 12px rgba(201, 72, 59, 0.16);
+    }
+    .floor-slab.type-Generador {
+      background: linear-gradient(90deg, #251b18 0%, #30221c 46%, #181210 100%);
+    }
+    .floor-slab.type-Cafeteria {
+      background: linear-gradient(90deg, #1b2826 0%, #243532 46%, #131c1a 100%);
+      border-color: rgba(110, 163, 151, 0.65);
+    }
+    .floor-slab.type-Judicial {
+      background: linear-gradient(90deg, #1b2126 0%, #242d34 46%, #13181c 100%);
     }
 
     .floor-slab:hover {
-      transform: translateZ(20px) scale(1.015);
-      border-color: var(--talk);
-      z-index: 8;
+      transform: translateZ(20px) scale(1.016);
+      border-color: var(--amber);
+      z-index: 9;
       box-shadow:
-        0 6px 0 #0e100f,
-        0 18px 26px rgba(0, 0, 0, 0.8),
-        0 0 16px rgba(250, 189, 47, 0.32);
+        0 6px 0 #090b0c,
+        0 18px 26px rgba(0, 0, 0, 0.84),
+        0 0 16px rgba(216, 155, 60, 0.32);
     }
-
     .floor-slab.active {
       transform: translateZ(30px) scale(1.03);
-      background: linear-gradient(90deg, #2d291c 0%, #3d3622 50%, #201d15 100%);
-      border-color: var(--talk);
+      background: linear-gradient(90deg, #2b2419 0%, #3a3020 50%, #1d1811 100%);
+      border-color: var(--amber);
       z-index: 10;
       box-shadow:
-        0 8px 0 #12100b,
-        0 22px 32px rgba(0, 0, 0, 0.88),
-        0 0 24px rgba(250, 189, 47, 0.48);
+        0 8px 0 #0d0b07,
+        0 22px 32px rgba(0, 0, 0, 0.9),
+        0 0 24px rgba(216, 155, 60, 0.48);
     }
 
-    .f-left { display: flex; align-items: center; gap: 7px; font-size: 11px; white-space: nowrap; }
-    .f-num { font-weight: 800; color: var(--text); min-width: 32px; }
-    .f-type { font-size: 10px; color: var(--muted); }
-    .type-Generador .f-type { color: var(--gen); }
-    .type-Hidroponia .f-type { color: var(--hydro); }
-    .type-Cocina .f-type { color: var(--kitchen); }
+    .f-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      padding-right: 12px;
+    }
+    .f-num { font-weight: 800; color: #eef2f0; min-width: 30px; }
+    .f-sector {
+      font-size: 9px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .type-Generador .f-sector { color: #e29d76; }
+    .type-Hidroponia .f-sector { color: #84b898; }
+    .type-Cocina .f-sector { color: #d9a772; }
+    .type-Cafeteria .f-sector { color: #8fc7b9; }
+    .type-Judicial .f-sector { color: #8eb2cc; }
+    .type-Alcaldia .f-sector { color: #e3c179; }
+    .type-Sheriff .f-sector { color: #c7b07b; }
 
     .f-core {
       text-align: center;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 700;
-      color: var(--talk);
-      text-shadow: 0 0 8px rgba(250, 189, 47, 0.45);
+      color: var(--amber);
+      text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+      z-index: 7;
     }
     .f-right {
-      display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      font-size: 9px;
+      color: var(--muted);
+      padding-left: 12px;
     }
-    .pip {
-      width: 6px; height: 10px; border-radius: 3px 3px 1px 1px;
-      background: var(--ok); box-shadow: 0 0 6px rgba(142, 192, 124, 0.65);
+    .win-pip {
+      width: 6px;
+      height: 8px;
+      border-radius: 1px;
+      background: #e0b05e;
+      box-shadow: 0 0 6px rgba(224, 176, 94, 0.65);
+    }
+    .win-pip.susp {
+      background: var(--alert);
+      box-shadow: 0 0 7px var(--alert);
+      animation: pulseAlert 1.5s infinite;
+    }
+    @keyframes pulseAlert {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
     }
 
+    /* BASE / TURBINA DEL GENERADOR */
     .silo-base {
-      height: 24px;
+      position: relative;
+      height: 44px;
       margin-top: 2px;
-      border-radius: 4px 4px 12px 12px;
-      background: linear-gradient(180deg, #2a2826, #141312);
-      border: 2px solid #45403b;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 9px; letter-spacing: 2px; color: var(--muted);
-      transform: translateZ(12px);
-      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.85);
+      border-radius: 3px 3px 14px 14px;
+      background: linear-gradient(180deg, #32231c 0%, #171210 100%);
+      border: 2px solid #593e30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: #e4b596;
+      transform: translateZ(14px);
+      box-shadow: 0 18px 34px rgba(0,0,0,0.9), 0 0 28px rgba(200, 109, 59, 0.22);
+      cursor: pointer;
+    }
+    .gen-glow {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--rust);
+      box-shadow: 0 0 14px var(--rust);
+      animation: genPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes genPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.86); }
     }
 
     .stage-legend {
-      position: absolute; bottom: 12px; left: 14px;
-      background: rgba(14, 17, 15, 0.82);
+      position: absolute;
+      bottom: 11px;
+      left: 12px;
+      background: rgba(11, 14, 16, 0.88);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 10px;
+      border-radius: 3px;
+      padding: 5px 9px;
+      font-size: 9px;
       color: var(--muted);
-      display: flex; gap: 10px;
+      display: flex;
+      gap: 10px;
       backdrop-filter: blur(6px);
-      z-index: 15;
+      z-index: 18;
     }
 
-    /* Panel lateral con pestañas */
+    /* TOAST DE ESTADO */
+    #toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #14191b;
+      border: 1px solid var(--amber);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 3px;
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 100;
+      max-width: 85vw;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.8);
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* PANEL INSPECTOR DERECHO */
     aside.inspector {
       background: var(--panel);
-      border-left: 1px solid var(--border);
+      border-left: 1px solid var(--border-hi);
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      z-index: 16;
-      box-shadow: -10px 0 28px rgba(0, 0, 0, 0.45);
+      z-index: 20;
+      box-shadow: -12px 0 32px rgba(0,0,0,0.55);
     }
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       border-bottom: 1px solid var(--border);
-      background: #121513;
+      background: #0d1012;
     }
     .tab-btn {
       background: transparent;
@@ -381,77 +662,228 @@
       border: none;
       border-bottom: 2px solid transparent;
       border-radius: 0;
-      padding: 11px 6px;
-      font-size: 11px;
-      font-weight: 700;
+      padding: 11px 4px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
     }
     .tab-btn.active {
-      color: var(--talk);
-      border-bottom-color: var(--talk);
-      background: rgba(250, 189, 47, 0.06);
+      color: var(--amber);
+      border-bottom-color: var(--amber);
+      background: rgba(216, 155, 60, 0.08);
     }
     .tab-body {
       flex: 1;
       overflow-y: auto;
-      padding: 14px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
-    .tab-pane { display: none; flex-direction: column; gap: 12px; }
+    .tab-body::-webkit-scrollbar { width: 6px; }
+    .tab-body::-webkit-scrollbar-thumb { background: #2d3538; border-radius: 3px; }
+    .tab-pane { display: none; flex-direction: column; gap: 10px; }
     .tab-pane.active { display: flex; }
 
     .card {
-      background: #141715;
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px;
+      border-radius: 3px;
+      padding: 11px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
     }
     .card-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 8px; gap: 8px; flex-wrap: wrap;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+    .card-header h3 { font-size: 12px; letter-spacing: 0.7px; color: #eef2f0; }
+
     .badge {
-      font-size: 9px; padding: 3px 6px; border-radius: 4px; text-transform: uppercase;
-      background: #232724; border: 1px solid var(--border); color: var(--muted);
+      font-size: 8px;
+      padding: 2px 6px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      background: #1d2326;
+      border: 1px solid var(--border);
+      color: var(--muted);
     }
-    .badge.charla { color: var(--talk); border-color: rgba(250,189,47,0.45); }
-    .badge.alerta { color: var(--alert); border-color: rgba(251,73,52,0.45); }
-    .badge.normal { color: var(--ok); border-color: rgba(142,192,124,0.45); }
+    .badge.charla { color: var(--amber); border-color: rgba(216,155,60,0.45); }
+    .badge.alerta { color: #f07b6f; border-color: rgba(201,72,59,0.55); background: rgba(201,72,59,0.1); }
+    .badge.normal { color: #9bc9a4; border-color: rgba(120,168,131,0.45); }
 
-    .local-services { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; color: var(--muted); }
+    .local-services {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .local-services strong { color: var(--text); }
+
+    /* ESCENA INTERIOR DE LA CÁMARA */
     .room-stage {
-      min-height: 170px;
-      border-radius: 6px;
-      border: 1px solid #353b36;
-      background: radial-gradient(circle at center bottom, #242825 0%, #131614 80%);
-      padding: 14px 10px 18px;
-      display: flex; align-items: flex-end; justify-content: space-around; gap: 10px; flex-wrap: wrap;
-      box-shadow: inset 0 10px 24px rgba(0,0,0,0.5);
+      position: relative;
+      min-height: 196px;
+      border-radius: 3px;
+      border: 1px solid #394246;
+      background: radial-gradient(circle at center 35%, #202629 0%, #0d1012 85%);
+      padding: 14px 8px 14px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      gap: 8px;
+      flex-wrap: wrap;
+      overflow: hidden;
+      box-shadow: inset 0 14px 32px rgba(0,0,0,0.72);
     }
-    .person { display: flex; flex-direction: column; align-items: center; width: 140px; }
+    .room-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.92;
+    }
+    .room-bg svg { width: 100%; height: 100%; display: block; }
+    .room-bg-dust {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 42%, rgba(130, 118, 95, 0.58), rgba(65, 58, 48, 0.82));
+      transition: opacity 0.6s ease;
+    }
+
+    @keyframes spinTurbine {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .turbine-spin { transform-origin: 180px 92px; animation: spinTurbine 8s linear infinite; }
+
+    .person {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 156px;
+      background: rgba(11, 14, 16, 0.55);
+      backdrop-filter: blur(2px);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 3px;
+      padding: 6px;
+    }
+    .person.syndrome .person-avatar {
+      animation: tremor 0.28s infinite;
+    }
+    @keyframes tremor {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-1px, 0.5px); }
+      50% { transform: translate(1px, -0.5px); }
+      75% { transform: translate(-0.5px, -0.5px); }
+      100% { transform: translate(0, 0); }
+    }
+
     .person-bubble {
-      background: #232724; border: 1px solid var(--border); border-radius: 6px;
-      padding: 5px 7px; font-size: 10px; text-align: center; margin-bottom: 5px; line-height: 1.3;
+      background: rgba(20, 25, 27, 0.94);
+      border: 1px solid var(--border-hi);
+      border-radius: 3px;
+      padding: 5px 6px;
+      font-size: 9px;
+      text-align: center;
+      margin-bottom: 5px;
+      line-height: 1.32;
+      width: 100%;
     }
-    .person-bubble.rezar, .person-bubble.predicar { border-color: var(--talk); color: #f9e2af; }
-    .person-bubble.conspirar, .person-bubble.herejia { border-color: var(--alert); color: #fab387; }
+    .person-bubble.rezar, .person-bubble.predicar { border-color: var(--amber); color: #f1daa7; }
+    .person-bubble.conspirar, .person-bubble.herejia, .person-bubble.salir { border-color: var(--alert); color: #f5b3aa; }
+    .person-bubble.investigar { border-color: var(--screen); color: #b5ded4; }
+    .person-bubble.vigilar { border-color: var(--ti); color: #bdd4e5; }
     .person-avatar { width: 42px; height: 58px; }
-    .person-name { font-size: 11px; font-weight: 700; margin-top: 2px; text-align: center; }
-    .person-role { font-size: 9px; color: var(--muted); text-align: center; line-height: 1.35; }
+    .person-name { font-size: 10px; font-weight: 800; margin-top: 2px; text-align: center; color: #f0f3f1; }
+    .person-role { font-size: 8.5px; color: var(--muted); text-align: center; line-height: 1.35; }
+    .susp-bar {
+      width: 100%;
+      height: 4px;
+      background: #1c2224;
+      margin-top: 3px;
+      overflow: hidden;
+    }
+    .susp-fill { height: 100%; background: var(--alert); transition: width 0.35s ease; }
 
-    .msg { border-bottom: 1px solid #242925; padding: 7px 0; font-size: 11px; line-height: 1.4; }
+    .msg {
+      border-bottom: 1px solid #202629;
+      padding: 7px 0;
+      font-size: 10.5px;
+      line-height: 1.42;
+    }
     .msg:last-child { border-bottom: none; }
-    .tag { font-size: 9px; color: var(--muted); text-transform: uppercase; margin-left: 5px; }
-    .rels-box { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 10px; color: var(--muted); }
+    .tag {
+      font-size: 8.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-left: 5px;
+      letter-spacing: 0.4px;
+    }
+    .tag.act-salir, .tag.act-herejia, .tag.act-conspirar, .tag.act-alerta { color: #eb7c70; }
+    .tag.act-investigar { color: #8fc7b9; }
+    .tag.act-vigilar { color: #8eb2cc; }
+    .tag.act-reparar { color: #e29d76; }
 
-    .ctrl-grid { display: flex; flex-direction: column; gap: 8px; }
-    .ctrl-grid button { padding: 9px 10px; text-align: left; font-size: 11px; }
+    .rels-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 9.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
 
-    @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; grid-template-rows: 58vh 1fr; }
-      aside.inspector { border-left: none; border-top: 1px solid var(--border); }
-      .silo-world { max-width: 92%; }
+    .relic-row, .clean-row, .watch-row {
+      border-bottom: 1px solid #202629;
+      padding: 7px 0;
+      font-size: 10px;
+      line-height: 1.38;
+    }
+    .relic-row:last-child, .clean-row:last-child, .watch-row:last-child { border-bottom: none; }
+    .clickable-floor {
+      color: var(--amber);
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: rgba(216,155,60,0.45);
+    }
+
+    .ctrl-grid { display: flex; flex-direction: column; gap: 7px; }
+    .ctrl-grid button { padding: 8px 10px; text-align: left; font-size: 10px; }
+    .ctrl-section-label {
+      font-size: 9px;
+      letter-spacing: 1.4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 6px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .text-input {
+      background: #0a0d0e;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 8px;
+      border-radius: 2px;
+      font-size: 10.5px;
+    }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 54vh 1fr; }
+      aside.inspector { border-left: none; border-top: 1px solid var(--border-hi); }
+      .silo-world { max-width: 96%; }
     }
   </style>
 </head>
@@ -460,34 +892,45 @@
     <div class="brand">
       <span class="brand-dot"></span>
       <strong>SILO 150</strong>
-      <span id="reloj" style="color:var(--muted); font-size:11px;">Día 1 · 08:00</span>
+      <span class="brand-sub" id="reloj">DÍA 1 · 08:00</span>
     </div>
+
     <div class="stats">
-      <div>⚡ Red <span id="elecVal">100%</span><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--talk);width:100%"></span></span></div>
-      <div>🍲 Comida <span id="comVal">100%</span><span class="bar-wrap"><span id="comBar" class="bar" style="background:var(--ok);width:100%"></span></span></div>
-      <div>⚖️ Orden <span id="ordVal">70%</span><span class="bar-wrap"><span id="ordBar" class="bar" style="background:var(--hydro);width:70%"></span></span></div>
-      <div>🙏 Fe <span id="feVal">65%</span><span class="bar-wrap"><span id="feBar" class="bar" style="background:var(--gen);width:65%"></span></span></div>
-      <div>💀 Bajas <span id="bajasVal" style="color:var(--alert); font-weight:700;">0</span></div>
+      <div class="stat-item">⚡ RED <strong id="elecVal">100%</strong><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--amber);width:100%"></span></span></div>
+      <div class="stat-item">🍲 RACIÓN <strong id="comVal">100%</strong><span class="bar-wrap"><span id="comBar" class="bar" style="background:var(--ok);width:100%"></span></span></div>
+      <div class="stat-item">📜 PACTO <strong id="ordVal">70%</strong><span class="bar-wrap"><span id="ordBar" class="bar" style="background:var(--ti);width:70%"></span></span></div>
+      <div class="stat-item">📺 SENSOR <strong id="senVal">72%</strong><span class="bar-wrap"><span id="senBar" class="bar" style="background:var(--screen);width:72%"></span></span></div>
+      <div class="stat-item">🧹 LIMPIEZAS <strong id="limpVal" style="color:var(--screen);">0</strong></div>
+      <div class="stat-item">💀 BAJAS <strong id="bajasVal" style="color:var(--alert);">0</strong></div>
     </div>
-    <button id="tickBtn" onclick="avanzarTick()">+1 Hora (Tick)</button>
+
+    <div class="header-actions">
+      <button class="ghost" id="audioBtn" onclick="toggleAudio()">🔇 Audio</button>
+      <button class="ghost" id="autoBtn" onclick="toggleAuto()">▶ Auto</button>
+      <button id="tickBtn" onclick="avanzarTick()">+1 Hora</button>
+    </div>
   </header>
 
   <main>
-    <section class="stage-3d">
+    <section class="stage-3d" id="stage3d">
+      <div class="stage-vignette"></div>
+      <div class="dust-layer" id="dustLayer"></div>
+
       <div class="stage-hud-top">
         <div class="hud-pill">
-          <button class="ghost" onclick="irPiso(1)">P1</button>
+          <button class="ghost" onclick="irPiso(1)">P1 Pantalla</button>
+          <button class="ghost" onclick="irPiso(3)">P3 Judicial</button>
+          <button class="ghost" onclick="irPiso(4)">P4 TI</button>
           <button class="ghost" onclick="irPiso(10)">Hidro</button>
-          <button class="ghost" onclick="irPiso(75)">Medio</button>
-          <button class="ghost" onclick="irPiso(120)">Bajo</button>
-          <button class="ghost" onclick="irPiso(145)">Gen</button>
+          <button class="ghost" onclick="irPiso(45)">Sheriff</button>
+          <button class="ghost" onclick="irPiso(125)">Bomba</button>
+          <button class="ghost" onclick="irPiso(150)">Generador</button>
           <input id="jumpInput" type="number" min="1" max="150" placeholder="P#" onkeydown="if(event.key==='Enter') irPiso(Number(this.value))" />
         </div>
 
         <div class="hud-pill">
           <span>Ángulo</span>
-          <input id="tiltY" type="range" min="-22" max="22" value="-12" oninput="ajustarVista()" />
-          <span>Zoom</span>
+          <input id="tiltY" type="range" min="-20" max="20" value="-10" oninput="ajustarVista()" />
           <button class="ghost" onclick="cambiarZoom(-0.08)">−</button>
           <button class="ghost" onclick="cambiarZoom(0.08)">+</button>
           <button class="ghost" onclick="resetVista()">Reset</button>
@@ -496,24 +939,51 @@
 
       <div class="shaft-scroll" id="shaftScroll">
         <div class="silo-world" id="siloWorld">
-          <div class="core-beam"></div>
-          <div class="silo-dome">SELLO SUPERIOR · SIN EXTERIOR</div>
+          <div class="silo-dome" onclick="irPiso(1)" title="Abrir Cafetería y Pantalla (Nivel 1)">
+            <div class="dome-label">ESCLUSA SUPERIOR · LA PANTALLA · NIVEL 1</div>
+            <div class="mini-screen">
+              <svg viewBox="0 0 240 54" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="mSky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#3f4d4b"/>
+                    <stop offset="1" stop-color="#69756d"/>
+                  </linearGradient>
+                </defs>
+                <rect width="240" height="54" fill="url(#mSky)"/>
+                <path d="M0 40 Q60 28 122 36 Q185 24 240 38 L240 54 L0 54 Z" fill="#2c312e"/>
+                <path d="M126 35 L128 16 M128 24 L117 18 M128 21 L139 14 M128 29 L142 25" stroke="#181b19" stroke-width="2" stroke-linecap="round"/>
+                <line x1="0" y1="12" x2="240" y2="12" stroke="rgba(160,210,195,0.08)"/>
+                <line x1="0" y1="28" x2="240" y2="28" stroke="rgba(160,210,195,0.08)"/>
+                <line x1="0" y1="44" x2="240" y2="44" stroke="rgba(160,210,195,0.08)"/>
+              </svg>
+              <div class="mini-screen-dust" id="miniScreenDust" style="opacity:0.28;"></div>
+              <div class="mini-screen-tag" id="miniScreenTag">SENSOR 72%</div>
+            </div>
+          </div>
+
+          <div class="spiral-core"></div>
           <div class="silo-stack" id="shaft"></div>
-          <div class="silo-base">TURBINAS Y CIMIENTO · NIVEL 150</div>
+
+          <div class="silo-base" onclick="irPiso(150)" title="Inspeccionar Generador Principal">
+            <span class="gen-glow"></span>
+            <span>LA PROFUNDIDAD · GENERADOR PRINCIPAL · NIVEL 150</span>
+            <span class="gen-glow"></span>
+          </div>
         </div>
       </div>
 
       <div class="stage-legend">
         <span style="color:var(--ok);">● Estable</span>
-        <span style="color:var(--talk);">● Actividad</span>
-        <span style="color:var(--alert);">● Alerta</span>
-        <span>Clic en un piso para inspeccionarlo</span>
+        <span style="color:var(--amber);">● Actividad</span>
+        <span style="color:var(--alert);">● Alerta / Sospecha</span>
+        <span>Escalera central de caracol · 150 niveles</span>
       </div>
     </section>
 
     <aside class="inspector">
       <div class="tabs">
-        <button class="tab-btn active" data-tab="piso" onclick="abrirTab('piso')">Piso</button>
+        <button class="tab-btn active" data-tab="piso" onclick="abrirTab('piso')">Nivel</button>
+        <button class="tab-btn" data-tab="archivo" onclick="abrirTab('archivo')">Archivo</button>
         <button class="tab-btn" data-tab="control" onclick="abrirTab('control')">Control</button>
         <button class="tab-btn" data-tab="rumores" onclick="abrirTab('rumores')">Rumores</button>
         <button class="tab-btn" data-tab="feed" onclick="abrirTab('feed')">Feed</button>
@@ -523,27 +993,64 @@
         <div class="tab-pane active" id="pane-piso">
           <div class="card" id="pisoInfo">
             <div class="card-header">
-              <h3>Selecciona un piso</h3>
+              <h3>Selecciona un nivel</h3>
               <span class="badge normal">150 niveles</span>
             </div>
+            <div style="font-size:10px; color:var(--muted);">Haz clic en cualquier losa de la escalera para inspeccionar su sector, habitantes y registros.</div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="pane-archivo">
+          <div class="card">
+            <div class="card-header">
+              <h3>Vigilancia de Judicial</h3>
+              <span class="badge alerta">Sospecha</span>
+            </div>
+            <div id="watchlistFeed"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Registro de Limpiezas</h3>
+              <span class="badge charla">Esclusa P1</span>
+            </div>
+            <div id="cleaningsFeed"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Reliquias Prohibidas</h3>
+              <span class="badge normal">El Pacto</span>
+            </div>
+            <div id="relicsFeed"></div>
           </div>
         </div>
 
         <div class="tab-pane" id="pane-control">
           <div class="card">
             <div class="card-header">
-              <h3>Control físico del Silo</h3>
-              <span class="badge alerta">Telegram</span>
+              <h3>Directivas del Silo</h3>
+              <span class="badge charla">TI / Judicial</span>
             </div>
             <div class="ctrl-grid">
-              <button style="background:#fb4934; color:#fff;" onclick="lanzarEvento('apagon')">⚡ Dañar electricidad (-35%)</button>
-              <button style="background:#fe8019; color:#141615;" onclick="lanzarEvento('podrir_comida')">☣️ Podrir comida (-40%)</button>
-              <button style="background:#d3869b; color:#141615;" onclick="lanzarEvento('sabotear_generadores')">💥 Dañar generadores (140–150)</button>
-              <button style="background:#8ec07c; color:#141615;" onclick="lanzarEvento('bendicion')">✨ Bendición del Profeta (+25%)</button>
-              <div style="display:flex; gap:6px; align-items:center; margin-top:4px;">
-                <input id="sabotarPiso" type="number" min="1" max="150" value="10" style="width:62px; background:#101311; border:1px solid var(--border); color:var(--text); padding:7px; border-radius:4px; font-size:12px;" />
-                <button class="ghost" style="flex:1; text-align:center;" onclick="lanzarEvento('cortar_piso')">🔒 Aislar piso</button>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <span style="font-size:9.5px; color:var(--muted);">Piso objetivo:</span>
+                <input id="sabotarPiso" class="text-input" type="number" min="1" max="150" value="10" style="width:62px;" />
               </div>
+
+              <div class="ctrl-section-label">Protocolos de El Pacto</div>
+              <button style="background:#5a8a7f; color:#fff; border-color:#446b62;" onclick="lanzarEvento('limpieza')">🧹 Enviar a Limpiar (Esclusa P1 · limpia sensor)</button>
+              <button style="background:#4b677d; color:#fff; border-color:#3a5061;" onclick="lanzarEvento('redada_judicial')">🕵️ Redada de Judicial (busca reliquias en el piso)</button>
+              <button style="background:#9d7b41; color:#fff; border-color:#785d30;" onclick="lanzarEvento('lectura_pacto')">📜 Lectura del Pacto (+Orden, -Sospecha)</button>
+              <button class="ghost" onclick="lanzarEvento('cortar_piso')">🔒 Aislar piso objetivo</button>
+
+              <div class="ctrl-section-label">Infraestructura y Crisis</div>
+              <button style="background:#b54437; color:#fff; border-color:#8a3228;" onclick="lanzarEvento('apagon')">⚡ Apagón en la red (-35% energía)</button>
+              <button style="background:#b86b35; color:#fff; border-color:#8c4f24;" onclick="lanzarEvento('podrir_comida')">☣️ Contaminar raciones (-40% comida)</button>
+              <button style="background:#7e4f58; color:#fff; border-color:#613b42;" onclick="lanzarEvento('sabotear_generadores')">💥 Sabotear Mecánica (P140–150)</button>
+              <button style="background:#485a5e; color:#fff; border-color:#344347;" onclick="lanzarEvento('fallo_pantalla')">📺 Fallo en La Pantalla (P1)</button>
+              <button style="background:#5f8769; color:#fff; border-color:#47664f;" onclick="lanzarEvento('mantenimiento_gen')">🔧 Purgar vapor y reparar Generador (+22%)</button>
+              <button style="background:#6c997a; color:#0c110e; border-color:#4f735b;" onclick="lanzarEvento('bendicion')">✨ Estabilizar todo el Silo (+25%)</button>
             </div>
           </div>
         </div>
@@ -551,16 +1058,14 @@
         <div class="tab-pane" id="pane-rumores">
           <div class="card">
             <div class="card-header">
-              <h3>Susurros del Profeta</h3>
+              <h3>Susurros en la Escalera</h3>
               <span class="badge charla">Activos</span>
             </div>
             <div style="display:flex; gap:5px; margin-bottom:10px;">
-              <input id="rumorInput" type="text" placeholder="Escribe un rumor..."
-                style="flex:1; background:#101311; border:1px solid var(--border); color:var(--text); padding:7px 8px; border-radius:4px; font-size:11px;"
+              <input id="rumorInput" class="text-input" type="text" placeholder="Escribe un rumor o verdad prohibida..." style="flex:1;"
                 onkeydown="if(event.key==='Enter') enviarRumor()" />
-              <input id="rumorPiso" type="number" min="1" max="150" value="148"
-                style="width:48px; background:#101311; border:1px solid var(--border); color:var(--text); padding:7px 5px; border-radius:4px; font-size:11px;" />
-              <button onclick="enviarRumor()">Enviar</button>
+              <input id="rumorPiso" class="text-input" type="number" min="1" max="150" value="148" style="width:48px;" />
+              <button onclick="enviarRumor()">Soltar</button>
             </div>
             <div id="rumorsFeed"></div>
           </div>
@@ -569,7 +1074,7 @@
         <div class="tab-pane" id="pane-feed">
           <div class="card">
             <div class="card-header">
-              <h3>Actividad global</h3>
+              <h3>Registro Central</h3>
               <span class="badge normal">En vivo</span>
             </div>
             <div id="globalFeed"></div>
@@ -579,11 +1084,127 @@
     </aside>
   </main>
 
+  <div id="toast"></div>
+
   <script>
     let pisoActivo = null;
     let zoomActual = 1;
-    const COLOR_ROL = { Tecnico: '#83a598', Cocinero: '#fe8019', Agronomo: '#8ec07c', Clerigo: '#fabd2f', Guardia: '#d3869b' };
-    const ICONO_EFECTO = { energia: '⚡ Energía', comida: '🍲 Comida', fe: '✨ Fe', politica: '⚖️ Política', panico: '🚨 Pánico', tension: '💬 Tensión' };
+    let shaftConstruido = false;
+    let autoTimer = null;
+    let audioCtx = null;
+    let humGain = null;
+    let sensorActual = 72;
+
+    const COLOR_ROL = {
+      Mecanico: '#3d6373',
+      Tecnico: '#3d6373',
+      'Ingeniero TI': '#4c5b69',
+      Judicial: '#26292b',
+      Guardia: '#26292b',
+      Sheriff: '#8f7d52',
+      Agronomo: '#4d7357',
+      Medico: '#b8bdb9',
+      Cocinero: '#9e6238',
+      Clerigo: '#b58d3d'
+    };
+
+    const ICONO_EFECTO = {
+      energia: '⚡ Energía',
+      comida: '🍲 Ración',
+      fe: '📜 Pacto',
+      politica: '🕵️ Judicial',
+      panico: '🚨 Pánico',
+      tension: '💬 Susurro'
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function mostrarToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 3800);
+    }
+
+    function initPolvo() {
+      const layer = document.getElementById('dustLayer');
+      const frag = [];
+      for (let i = 0; i < 26; i++) {
+        const left = (Math.random() * 100).toFixed(1);
+        const dur = (12 + Math.random() * 18).toFixed(1);
+        const delay = (-Math.random() * 20).toFixed(1);
+        frag.push(`<span style="left:${left}%; animation-duration:${dur}s; animation-delay:${delay}s;"></span>`);
+      }
+      layer.innerHTML = frag.join('');
+    }
+
+    function toggleAudio() {
+      const btn = document.getElementById('audioBtn');
+      if (!audioCtx) {
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          humGain = audioCtx.createGain();
+          osc1.type = 'sawtooth';
+          osc1.frequency.value = 46;
+          osc2.type = 'triangle';
+          osc2.frequency.value = 92;
+          filter.type = 'lowpass';
+          filter.frequency.value = 115;
+          humGain.gain.value = 0.04;
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(humGain);
+          humGain.connect(audioCtx.destination);
+          osc1.start();
+          osc2.start();
+          btn.textContent = '🔊 Audio';
+          btn.classList.add('on');
+          mostrarToast('Ambiente del Generador activado.');
+        } catch (e) {
+          mostrarToast('El navegador no permitió iniciar el audio.');
+        }
+        return;
+      }
+      if (audioCtx.state === 'running') {
+        audioCtx.suspend();
+        btn.textContent = '🔇 Audio';
+        btn.classList.remove('on');
+      } else {
+        audioCtx.resume();
+        btn.textContent = '🔊 Audio';
+        btn.classList.add('on');
+      }
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById('autoBtn');
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = '▶ Auto';
+        btn.classList.remove('on');
+        mostrarToast('Modo observación pausado.');
+      } else {
+        btn.textContent = '⏸ Auto';
+        btn.classList.add('on');
+        mostrarToast('Modo observación activo (1 tick cada 12s).');
+        autoTimer = setInterval(() => {
+          if (!document.hidden) avanzarTick(true);
+        }, 12000);
+      }
+    }
 
     function abrirTab(nombre) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === nombre));
@@ -603,27 +1224,124 @@
 
     function resetVista() {
       zoomActual = 1;
-      document.getElementById('tiltY').value = -12;
+      document.getElementById('tiltY').value = -10;
       ajustarVista();
     }
 
     function infoEstrato(num) {
-      if (num <= 50) return { label: 'Alto · Consejo', cls: 'normal', rowCls: 'stratum-high' };
-      if (num <= 100) return { label: 'Medio · Guardia', cls: 'charla', rowCls: 'stratum-mid' };
-      return { label: 'Marginado', cls: 'alerta', rowCls: 'stratum-low' };
+      if (num <= 35) return { label: 'Los Altos', cls: 'normal', rowCls: 'stratum-high' };
+      if (num <= 100) return { label: 'Los Medios', cls: 'charla', rowCls: 'stratum-mid' };
+      return { label: 'La Profundidad', cls: 'alerta', rowCls: 'stratum-low' };
     }
 
-    function crearAvatarSVG(rol, accion) {
-      const suit = COLOR_ROL[rol] || '#a89984';
-      const santo = rol === 'Clerigo' || accion === 'rezar' || accion === 'predicar';
+    function crearEscenaPisoSVG(tipo, sensor) {
+      const dustOpacity = Math.max(0, Math.min(0.86, (100 - sensor) / 100)).toFixed(2);
+      if (tipo === 'Cafeteria') {
+        return `
+          <div class="room-bg">
+            <svg viewBox="0 0 380 196" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#3a4745"/>
+                  <stop offset="0.65" stop-color="#6f7b72"/>
+                  <stop offset="1" stop-color="#4e5249"/>
+                </linearGradient>
+              </defs>
+              <rect width="380" height="196" fill="#0d1112"/>
+              <rect x="26" y="14" width="328" height="118" rx="6" fill="url(#sky)" stroke="#4c5c59" stroke-width="5"/>
+              <path d="M26 106 Q115 74 195 96 Q285 68 354 102 L354 132 L26 132 Z" fill="#2c302c"/>
+              <path d="M202 92 L205 42 M205 64 L182 48 M205 58 L228 40 M205 74 L232 62 M205 52 L192 34" stroke="#181b19" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M26 14 H354 M26 52 H354 M26 90 H354" stroke="rgba(160,210,195,0.1)"/>
+              <line x1="135" y1="14" x2="135" y2="132" stroke="#1b2221" stroke-width="4"/>
+              <line x1="245" y1="14" x2="245" y2="132" stroke="#1b2221" stroke-width="4"/>
+              <rect x="0" y="148" width="380" height="48" fill="#171d1e"/>
+            </svg>
+            <div class="room-bg-dust" style="opacity:${dustOpacity};"></div>
+          </div>
+        `;
+      }
+      if (tipo === 'Generador') {
+        return `
+          <div class="room-bg">
+            <svg viewBox="0 0 380 196" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <rect width="380" height="196" fill="#15100e"/>
+              <circle cx="180" cy="92" r="66" fill="#231814" stroke="#664536" stroke-width="5"/>
+              <g class="turbine-spin">
+                <path d="M180 28 L194 92 L180 156 L166 92 Z" fill="#4f352a"/>
+                <path d="M116 92 L180 78 L244 92 L180 106 Z" fill="#4f352a"/>
+                <circle cx="180" cy="92" r="14" fill="#c86d3b"/>
+              </g>
+              <rect x="18" y="0" width="16" height="196" fill="#261e1a"/>
+              <rect x="346" y="0" width="16" height="196" fill="#261e1a"/>
+              <rect x="0" y="156" width="380" height="40" fill="#100c0a"/>
+            </svg>
+          </div>
+        `;
+      }
+      if (tipo === 'Judicial') {
+        return `
+          <div class="room-bg">
+            <svg viewBox="0 0 380 196" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <rect width="380" height="196" fill="#0d1115"/>
+              <rect x="28" y="20" width="68" height="130" fill="#161c22" stroke="#2d3944"/>
+              <rect x="284" y="20" width="68" height="130" fill="#161c22" stroke="#2d3944"/>
+              <circle cx="44" cy="40" r="3" fill="#6ea397"/>
+              <circle cx="58" cy="40" r="3" fill="#d89b3c"/>
+              <circle cx="300" cy="54" r="3" fill="#c9483b"/>
+              <circle cx="314" cy="54" r="3" fill="#6ea397"/>
+              <circle cx="190" cy="50" r="18" fill="#13191f" stroke="#455666" stroke-width="2"/>
+              <circle cx="190" cy="50" r="6" fill="#c9483b" opacity="0.8"/>
+              <rect x="0" y="156" width="380" height="40" fill="#090c0e"/>
+            </svg>
+          </div>
+        `;
+      }
+      if (tipo === 'Hidroponia') {
+        return `
+          <div class="room-bg">
+            <svg viewBox="0 0 380 196" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <rect width="380" height="196" fill="#0c1411"/>
+              <rect x="34" y="24" width="84" height="14" fill="#6ea397" opacity="0.35"/>
+              <rect x="262" y="24" width="84" height="14" fill="#6ea397" opacity="0.35"/>
+              <rect x="38" y="76" width="76" height="8" fill="#4f7c5b" opacity="0.55"/>
+              <rect x="266" y="76" width="76" height="8" fill="#4f7c5b" opacity="0.55"/>
+              <rect x="140" y="42" width="100" height="12" fill="#6ea397" opacity="0.25"/>
+              <rect x="0" y="156" width="380" height="40" fill="#0a0f0d"/>
+            </svg>
+          </div>
+        `;
+      }
+      return `
+        <div class="room-bg">
+          <svg viewBox="0 0 380 196" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+            <rect width="380" height="196" fill="#111517"/>
+            <rect x="146" y="24" width="88" height="132" rx="4" fill="#191e21" stroke="#31393d" stroke-width="3"/>
+            <circle cx="220" cy="92" r="4" fill="#4d575c"/>
+            <line x1="0" y1="22" x2="380" y2="22" stroke="#262d30" stroke-width="4"/>
+            <ellipse cx="190" cy="24" rx="56" ry="10" fill="rgba(216,155,60,0.22)"/>
+            <rect x="0" y="156" width="380" height="40" fill="#0b0e0f"/>
+          </svg>
+        </div>
+      `;
+    }
+
+    function crearAvatarSVG(rol, accion, sindrome) {
+      const suit = COLOR_ROL[rol] || '#5a6366';
+      const esJudicial = rol === 'Judicial' || rol === 'Guardia';
+      const esSheriff = rol === 'Sheriff';
+      const halo = rol === 'Clerigo' || accion === 'rezar' || accion === 'predicar';
       return `
         <svg class="person-avatar" viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg">
-          ${santo ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
-          <circle cx="23" cy="14" r="8" fill="#ebdbb2" />
-          <rect x="17" y="12" width="12" height="4" rx="2" fill="${santo ? '#fabd2f' : '#1d2021'}" />
-          <path d="M12 28 C12 23, 34 23, 34 28 L36 46 L10 46 Z" fill="${suit}" />
-          <rect x="14" y="45" width="7" height="15" rx="3" fill="#282828" />
-          <rect x="25" y="45" width="7" height="15" rx="3" fill="#282828" />
+          ${halo ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#d89b3c" stroke-width="1.3" stroke-dasharray="3 2"/>` : ''}
+          <circle cx="23" cy="14" r="8" fill="#d9c8b4" />
+          <rect x="16" y="11" width="14" height="4.2" rx="1.5" fill="${esJudicial ? '#0d0f10' : (halo ? '#d89b3c' : '#1d2224')}" />
+          <path d="M12 27 C12 22, 34 22, 34 27 L36 47 L10 47 Z" fill="${suit}" stroke="rgba(0,0,0,0.45)" stroke-width="1" />
+          <line x1="17" y1="27" x2="17" y2="46" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          <line x1="29" y1="27" x2="29" y2="46" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+          ${esSheriff ? `<polygon points="27,31 28.2,33.5 31,33.8 29,35.6 29.5,38.4 27,37 24.5,38.4 25,35.6 23,33.8 25.8,33.5" fill="#d89b3c"/>` : ''}
+          ${sindrome ? `<circle cx="23" cy="14" r="10" fill="none" stroke="#c9483b" stroke-width="1" opacity="0.65"/>` : ''}
+          <rect x="14" y="46" width="7" height="15" rx="2" fill="#1b1f21" />
+          <rect x="25" y="46" width="7" height="15" rx="2" fill="#1b1f21" />
         </svg>
       `;
     }
@@ -645,8 +1363,11 @@
         if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); return enviarRumor(); }
       } else if (data.ok) {
         input.value = '';
+        mostrarToast('Susurro liberado en la escalera (visible en 1h).');
         await cargarEstado();
-      } else alert('Error: ' + data.error);
+      } else {
+        mostrarToast('Error: ' + data.error);
+      }
     }
 
     async function lanzarEvento(tipo) {
@@ -662,16 +1383,40 @@
         const nueva = prompt('Ingresa la clave CRON_SECRET:');
         if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); return lanzarEvento(tipo); }
       } else if (data.ok) {
+        mostrarToast(data.descripcion);
         await cargarEstado();
-        if (pisoActivo) await verPiso(pisoActivo);
-      } else alert('Error: ' + data.error);
+        if (tipo === 'limpieza' || tipo === 'fallo_pantalla') await irPiso(1);
+        else if (pisoActivo) await verPiso(pisoActivo);
+      } else {
+        mostrarToast('Error: ' + data.error);
+      }
+    }
+
+    function construirPozo(pisos) {
+      const partes = [];
+      for (const p of pisos) {
+        if (p.numero === 1) partes.push(`<div class="stratum-divider"><span>▲ LOS ALTOS · PACTO, JUDICIAL Y TI</span><span>P1–P35</span></div>`);
+        if (p.numero === 36) partes.push(`<div class="stratum-divider"><span>◆ LOS MEDIOS · SHERIFF Y GRANJAS</span><span>P36–P100</span></div>`);
+        if (p.numero === 101) partes.push(`<div class="stratum-divider zone-low"><span>▼ LA PROFUNDIDAD · MECÁNICA Y TURBINAS</span><span>P101–P150</span></div>`);
+        partes.push(`
+          <div id="floor-${p.numero}" class="floor-slab" onclick="verPiso(${p.numero})">
+            <div class="f-left"><span class="f-num">P${p.numero}</span><span class="f-sector"></span></div>
+            <div class="f-core"></div>
+            <div class="f-right"></div>
+          </div>
+        `);
+      }
+      document.getElementById('shaft').innerHTML = partes.join('');
+      shaftConstruido = true;
     }
 
     async function cargarEstado() {
       const res = await fetch('/api/estado');
       const data = await res.json();
       const s = data.silo;
-      document.getElementById('reloj').textContent = `Día ${s.dia} · ${String(s.hora).padStart(2, '0')}:00`;
+      sensorActual = s.sensor_claridad ?? 72;
+
+      document.getElementById('reloj').textContent = `DÍA ${s.dia} · ${String(s.hora).padStart(2, '0')}:00`;
       document.getElementById('elecVal').textContent = `${s.electricidad_total}%`;
       document.getElementById('elecBar').style.width = `${s.electricidad_total}%`;
       document.getElementById('comVal').textContent = `${s.comida_total}%`;
@@ -679,54 +1424,106 @@
       const ord = s.orden_politico ?? 70;
       document.getElementById('ordVal').textContent = `${ord}%`;
       document.getElementById('ordBar').style.width = `${ord}%`;
-      const fe = s.fe_global ?? 65;
-      document.getElementById('feVal').textContent = `${fe}%`;
-      document.getElementById('feBar').style.width = `${fe}%`;
+      document.getElementById('senVal').textContent = `${sensorActual}%`;
+      document.getElementById('senBar').style.width = `${sensorActual}%`;
+      document.getElementById('limpVal').textContent = s.limpiezas_total ?? 0;
       document.getElementById('bajasVal').textContent = s.bajas ?? 0;
 
-      const ap = data.agentes_por_piso || {};
-      const partes = [];
-      for (const p of data.pisos) {
-        if (p.numero === 1) partes.push(`<div class="stratum-divider">▲ ESTRATO ALTO · CONSEJO (P1–P50)</div>`);
-        if (p.numero === 51) partes.push(`<div class="stratum-divider">◆ ESTRATO MEDIO · GUARDIA Y GREMIOS (P51–P100)</div>`);
-        if (p.numero === 101) partes.push(`<div class="stratum-divider">▼ ESTRATO BAJO · SUBSUELO (P101–P150)</div>`);
-        const est = infoEstrato(p.numero);
-        const count = ap[p.numero] || 0;
-        const rightHtml = count === 0
-          ? '<span style="color:var(--alert); font-weight:700;">VACÍO</span>'
-          : `${'<span class="pip"></span>'.repeat(Math.min(count, 3))} ${count}`;
-        partes.push(`
-          <div id="floor-${p.numero}" class="floor-slab ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
-            <div class="f-left"><span class="f-num">P${p.numero}</span><span class="f-type">${p.tipo}</span></div>
-            <div class="f-core">${p.energia_local}%</div>
-            <div class="f-right">${rightHtml}</div>
-          </div>
-        `);
-      }
-      document.getElementById('shaft').innerHTML = partes.join('');
+      // Oscurecer y parpadear si hay crisis eléctrica
+      document.getElementById('stage3d').classList.toggle('low-power', s.electricidad_total < 30);
 
+      // Polvo en la mini pantalla de la cúpula
+      const dustOp = Math.max(0, Math.min(0.86, (100 - sensorActual) / 100)).toFixed(2);
+      document.getElementById('miniScreenDust').style.opacity = dustOp;
+      document.getElementById('miniScreenTag').textContent = `SENSOR ${sensorActual}%`;
+
+      if (!shaftConstruido) construirPozo(data.pisos);
+
+      const ap = data.agentes_por_piso || {};
+      const suspMap = {};
+      for (const sp of (data.sospechosos || [])) {
+        if (sp.sospecha >= 50) suspMap[sp.piso_actual] = true;
+      }
+
+      for (const p of data.pisos) {
+        const el = document.getElementById(`floor-${p.numero}`);
+        if (!el) continue;
+        const est = infoEstrato(p.numero);
+        el.className = `floor-slab ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}`;
+        el.querySelector('.f-sector').textContent = p.sector || p.tipo;
+        el.querySelector('.f-core').textContent = `${p.energia_local}%`;
+        const count = ap[p.numero] || 0;
+        const suspDot = suspMap[p.numero] ? '<span class="win-pip susp" title="Sospecha alta de Judicial"></span>' : '';
+        el.querySelector('.f-right').innerHTML = count === 0
+          ? '<span style="color:var(--alert); font-weight:700;">VACÍO</span>'
+          : `${suspDot}${'<span class="win-pip"></span>'.repeat(Math.min(count, 3))} ${count}`;
+      }
+
+      // Archivo: Watchlist Judicial
+      const watch = data.sospechosos || [];
+      document.getElementById('watchlistFeed').innerHTML = watch.length
+        ? watch.map(w => `
+            <div class="watch-row">
+              <strong>${escapeHtml(w.nombre)}</strong>
+              <span class="tag clickable-floor" onclick="irPiso(${w.piso_actual})">P${w.piso_actual}</span>
+              ${w.sindrome ? '<span class="badge alerta">Síndrome</span>' : ''}
+              <div style="color:var(--muted); font-size:9px;">${escapeHtml(w.rango || w.rol)} · Sospecha <strong style="color:var(--alert);">${w.sospecha}%</strong></div>
+            </div>
+          `).join('')
+        : '<div style="color:var(--muted); font-size:10px;">Sin expedientes activos en Judicial.</div>';
+
+      // Archivo: Limpiezas
+      const limps = data.limpiezas || [];
+      document.getElementById('cleaningsFeed').innerHTML = limps.length
+        ? limps.map(l => `
+            <div class="clean-row">
+              <strong>${escapeHtml(l.agente_nombre)}</strong>
+              <span class="tag">P${l.piso_origen} · D${l.dia} ${String(l.hora).padStart(2,'0')}:00</span>
+              <div style="color:var(--muted); font-size:9px;">${escapeHtml(l.motivo)}</div>
+              <div style="color:#a9d2c7; font-style:italic; margin-top:2px;">"${escapeHtml(l.ultimas_palabras)}"</div>
+            </div>
+          `).join('')
+        : '<div style="color:var(--muted); font-size:10px;">Ninguna limpieza en este ciclo. El sensor acumula polvo…</div>';
+
+      // Archivo: Reliquias Prohibidas
+      const rels = data.reliquias || [];
+      document.getElementById('relicsFeed').innerHTML = rels.length
+        ? rels.map(r => `
+            <div class="relic-row">
+              <strong>${escapeHtml(r.nombre)}</strong>
+              <span class="badge ${r.estado === 'confiscada' ? 'charla' : 'alerta'}">${escapeHtml(r.estado)}</span>
+              <span class="tag clickable-floor" onclick="irPiso(${r.piso_actual})">P${r.piso_actual}</span>
+              <div style="color:var(--muted); font-size:9px; margin-top:2px;">${escapeHtml(r.descripcion)}</div>
+              <div style="color:#c5ced0; font-size:9px;">Portador: ${escapeHtml(r.portador_nombre)} · Peligro ${'I'.repeat(Math.min(3, r.nivel_peligro || 1))}</div>
+            </div>
+          `).join('')
+        : '<div style="color:var(--muted); font-size:10px;">Sin reliquias registradas aún.</div>';
+
+      // Rumores
       const horaAbs = data.hora_abs ?? (s.dia * 24 + s.hora);
       document.getElementById('rumorsFeed').innerHTML = data.rumores.length
         ? data.rumores.map(r => {
             const pend = (r.visible_desde_hora || 0) > horaAbs;
             return `
-              <div class="msg" style="${pend ? 'opacity:0.7;' : ''}">
-                <strong>P${r.piso_origen} · ${r.creado_por}</strong>
+              <div class="msg" style="${pend ? 'opacity:0.65;' : ''}">
+                <strong class="clickable-floor" onclick="irPiso(${r.piso_origen})">P${r.piso_origen}</strong> · <strong>${escapeHtml(r.creado_por)}</strong>
                 <span class="tag">${pend ? '⏳ En 1h' : (ICONO_EFECTO[r.tipo_efecto] || '💬') + ' · x' + r.menciones}</span>
-                <div>${r.texto}</div>
+                <div>${escapeHtml(r.texto)}</div>
               </div>
             `;
           }).join('')
-        : '<div style="color:var(--muted); font-size:11px;">Sin rumores aún.</div>';
+        : '<div style="color:var(--muted); font-size:10px;">Silencio en la escalera.</div>';
 
+      // Feed Global
       document.getElementById('globalFeed').innerHTML = data.ultimos.length
         ? data.ultimos.map(m => `
             <div class="msg">
-              <strong>P${m.piso} · ${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
-              <div>${m.contenido}</div>
+              <strong class="clickable-floor" onclick="irPiso(${m.piso})">P${m.piso}</strong> · <strong>${escapeHtml(m.agente_nombre)}</strong>
+              <span class="tag act-${escapeHtml(m.accion)}">${escapeHtml(m.accion)} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
+              <div>${escapeHtml(m.contenido)}</div>
             </div>
           `).join('')
-        : '<div style="color:var(--muted); font-size:11px;">Sin registros aún.</div>';
+        : '<div style="color:var(--muted); font-size:10px;">Sin registros aún.</div>';
     }
 
     async function verPiso(num) {
@@ -749,70 +1546,108 @@
             const u = ultMap[a.nombre];
             const acc = u ? u.accion : '';
             const salud = a.salud ?? 100;
+            const sosp = a.sospecha ?? 0;
+            const sind = !!a.sindrome;
             const colorSalud = salud < 40 ? 'var(--alert)' : 'var(--ok)';
             return `
-              <div class="person">
-                <div class="person-bubble ${acc}">${u ? u.contenido.slice(0, 68) : 'En silencio.'}</div>
-                ${crearAvatarSVG(a.rol, acc)}
-                <div class="person-name">${a.nombre}</div>
-                <div class="person-role">${a.rango || a.rol}</div>
-                <div class="person-role" style="color:var(--talk);">${a.secta || ''} · 🙏${a.devocion ?? 60}%</div>
+              <div class="person ${sind ? 'syndrome' : ''}">
+                <div class="person-bubble ${escapeHtml(acc)}">${escapeHtml(u ? u.contenido.slice(0, 74) : 'En silencio.')}</div>
+                ${crearAvatarSVG(a.rol, acc, sind)}
+                <div class="person-name">${escapeHtml(a.nombre)}</div>
+                <div class="person-role">${escapeHtml(a.rango || a.rol)}</div>
+                <div class="person-role" style="color:var(--amber);">${escapeHtml(a.faccion || '')}</div>
                 <div class="person-role" style="color:${colorSalud};">❤️${salud}% · 🍞${100 - a.hambre}% · ⚡${a.energia}%</div>
+                <div class="person-role" style="color:${sosp >= 50 ? 'var(--alert)' : 'var(--muted)'};">
+                  👁 Sospecha ${sosp}% ${sind ? '· Síndrome' : ''}
+                </div>
+                <div class="susp-bar"><div class="susp-fill" style="width:${sosp}%"></div></div>
               </div>
             `;
           }).join('')
-        : '<div style="color:var(--alert); font-size:11px;">Este piso ha quedado vacío.</div>';
+        : '<div style="position:relative; z-index:2; color:var(--alert); font-size:10.5px;">Este nivel ha quedado deshabitado.</div>';
 
       const relsHtml = (data.relaciones || []).length
         ? `<div class="rels-box">` +
-          data.relaciones.map(r => `<div>🤝 <strong>${r.a}</strong> ↔ <strong>${r.b}</strong>: ${r.tipo} (${r.afinidad}) ${r.recuerdo ? '— ' + r.recuerdo : ''}</div>`).join('') +
+          data.relaciones.map(r => `<div>🤝 <strong>${escapeHtml(r.a)}</strong> ↔ <strong>${escapeHtml(r.b)}</strong>: ${escapeHtml(r.tipo)} (${r.afinidad}) ${r.recuerdo ? '— ' + escapeHtml(r.recuerdo) : ''}</div>`).join('') +
+          `</div>`
+        : '';
+
+      const reliquiasPiso = (data.reliquias || []).length
+        ? `<div class="rels-box">` +
+          data.reliquias.map(r => `<div>🔎 <strong>Reliquia:</strong> ${escapeHtml(r.nombre)} <span class="badge ${r.estado === 'confiscada' ? 'charla' : 'alerta'}">${escapeHtml(r.estado)}</span></div>`).join('') +
           `</div>`
         : '';
 
       const msgs = data.mensajes.map(m => `
-        <div class="msg"><strong>${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span><div>${m.contenido}</div></div>
-      `).join('') || '<div style="color:var(--muted); font-size:11px;">Sin conversaciones en este piso.</div>';
+        <div class="msg">
+          <strong>${escapeHtml(m.agente_nombre)}</strong>
+          <span class="tag act-${escapeHtml(m.accion)}">${escapeHtml(m.accion)} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
+          <div>${escapeHtml(m.contenido)}</div>
+        </div>
+      `).join('') || '<div style="color:var(--muted); font-size:10px;">Sin transmisiones en este nivel.</div>';
+
+      const escenaHtml = crearEscenaPisoSVG(data.piso.tipo, sensorActual);
 
       document.getElementById('pisoInfo').innerHTML = `
         <div class="card-header">
-          <div><h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3><span style="font-size:10px; color:var(--muted);">${data.agentes.length} habitante(s) vivo(s)</span></div>
-          <div style="display:flex; gap:5px;"><span class="badge ${est.cls}">${est.label}</span><span class="badge ${data.piso.estado}">${data.piso.estado}</span></div>
+          <div>
+            <h3>NIVEL ${data.piso.numero} — ${escapeHtml(data.piso.sector || data.piso.tipo)}</h3>
+            <span style="font-size:9.5px; color:var(--muted);">${data.agentes.length} residente(s) vivo(s) · ${escapeHtml(data.piso.tipo)}</span>
+          </div>
+          <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            <span class="badge ${est.cls}">${est.label}</span>
+            <span class="badge ${escapeHtml(data.piso.estado)}">${escapeHtml(data.piso.estado)}</span>
+          </div>
         </div>
         <div class="local-services">
           <div>⚡ Energía <strong>${data.piso.energia_local}%</strong></div>
-          <div>🍲 Comida <strong>${data.piso.comida_local}%</strong></div>
+          <div>🍲 Ración <strong>${data.piso.comida_local}%</strong></div>
+          ${data.piso.numero === 1 ? `<div>📺 Sensor <strong>${sensorActual}%</strong></div>` : ''}
         </div>
-        <div class="room-stage">${personas}</div>
+        <div class="room-stage">${escenaHtml}${personas}</div>
+        ${reliquiasPiso}
         ${relsHtml}
-        <div style="margin-top:10px;">${msgs}</div>
+        <div style="margin-top:8px;">${msgs}</div>
       `;
     }
 
     async function irPiso(num) {
+      if (!num || num < 1 || num > 150) return;
       await verPiso(num);
       const el = document.getElementById(`floor-${num}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    async function avanzarTick() {
+    async function avanzarTick(silencioso = false) {
       const btn = document.getElementById('tickBtn');
       const key = localStorage.getItem('silo_cron_key') || '';
-      btn.disabled = true; btn.textContent = 'Pensando...';
+      btn.disabled = true;
+      btn.textContent = 'Simulando...';
       try {
         const res = await fetch('/tick', { method: 'POST', headers: key ? { 'X-Cron-Key': key } : {} });
         const data = await res.json();
         if (res.status === 401) {
           const nueva = prompt('Ingresa la clave CRON_SECRET:');
-          if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); btn.disabled = false; btn.textContent = '+1 Hora (Tick)'; return avanzarTick(); }
+          if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); btn.disabled = false; btn.textContent = '+1 Hora'; return avanzarTick(silencioso); }
         } else if (data.ok) {
           await cargarEstado();
-          await irPiso(data.piso);
-        } else alert('Error: ' + data.error);
+          if (!silencioso) {
+            await irPiso(data.piso);
+            if ((data.eventos_silo || []).length) mostrarToast(data.eventos_silo[0]);
+            else mostrarToast(`P${data.piso} · ${data.agente} [${data.accion.toUpperCase()}]`);
+          } else if (pisoActivo) {
+            await verPiso(pisoActivo);
+          }
+        } else if (!silencioso) {
+          mostrarToast('Error: ' + data.error);
+        }
       } finally {
-        btn.disabled = false; btn.textContent = '+1 Hora (Tick)';
+        btn.disabled = false;
+        btn.textContent = '+1 Hora';
       }
     }
 
+    initPolvo();
     cargarEstado().then(() => verPiso(1));
     setInterval(() => {
       if (!document.hidden) cargarEstado();

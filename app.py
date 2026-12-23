@@ -23,38 +23,65 @@ _CACHE_ESTADO = {"data": None, "ts": 0.0}
 CACHE_TTL_SEG = 15.0
 
 NOMBRES = [
-    "Mateo", "Elena", "Lucas", "Sofía", "Tomás", "Valeria", "Diego", "Clara",
-    "Hugo", "Nadia", "Martín", "Irene", "Samuel", "Paula", "Andrés", "Lina",
-    "Gabriel", "Camila", "Daniel", "Lucía", "Nicolás", "Sara", "Leo", "Marta"
+    "Juliette", "Bernard", "Robert", "Allison", "Holston", "Martha", "Lukas", "Shirley",
+    "Knox", "Walker", "Paul", "Simms", "Gloria", "Patrick", "Carla", "Jahns",
+    "Marnes", "Mateo", "Elena", "Lucas", "Sofía", "Tomás", "Valeria", "Clara",
+    "Nadia", "Martín", "Irene", "Samuel", "Andrés", "Lina", "Gabriel", "Daniel"
 ]
 RASGOS = [
-    "metódico y reservado", "curioso pero prudente", "optimista práctico",
-    "desconfiado con las fallas", "amable y conversador", "directo y trabajador",
-    "ferviente creyente", "ambicioso en la política del sector"
+    "metódico y reservado", "curioso pero prudente", "desconfiado de los espejos",
+    "temeroso de Judicial", "fiel a El Pacto", "directo y con grasa en las manos",
+    "obsesionado con las reliquias", "sereno en la escalera", "vigilante del descansillo"
 ]
-ROLES = ["Tecnico", "Cocinero", "Agronomo", "Clerigo", "Guardia"]
+ROLES = ["Mecanico", "Ingeniero TI", "Judicial", "Sheriff", "Agronomo", "Medico", "Cocinero", "Clerigo"]
 FACCIONES = [
-    "Iglesia del Profeta Perdido",
-    "Consejo del Orden",
-    "Hermandad del Subsuelo",
-    "Gremio de Ingenieros"
+    "Alcaldía y El Pacto",
+    "Judicial",
+    "TI (Sistemas)",
+    "Mecánica",
+    "La Llama del Profeta"
 ]
 SECTAS = [
-    "Ortodoxos del Profeta",
-    "Reformistas del Ducto",
-    "Culto Apocalíptico",
+    "Ortodoxos del Pacto",
+    "Devotos de la Pantalla",
+    "Buscadores de Reliquias",
+    "Reformistas de la Profundidad",
     "Escépticos"
 ]
 
+RELIQUIAS_CATALOGO = [
+    ("Disco duro antiguo", "Un disco metálico sellado con miles de archivos prohibidos anteriores al Silo.", 3),
+    ("Revista de papel", "Hojas a todo color que muestran cosas que nadie en la escalera sabe nombrar.", 2),
+    ("Cámara de reloj rota", "Un mecanismo diminuto de bronce que hace tic-tac sin baterías.", 1),
+    ("Lente de vidrio", "Una lente pulida; parece haber pertenecido a un sensor viejo de la Esclusa.", 3),
+    ("Cinta magnética", "Carrete polvoriento con un susurro grabado que menciona 'otra torre'.", 3),
+    ("Libro ilustrado", "Páginas prohibidas con mapas geométricos y una estructura subterránea circular.", 3),
+    ("Llave numerada", "Llave de acero con la inscripción 'S-18' y marcas de óxido antiguo.", 2),
+    ("Cuerda de juguete", "Un pequeño ave de latón con cuerda; nadie recuerda haber visto algo igual.", 1),
+    ("Insignia borrada", "Placa de metal raspada cuyo número de Silo fue lijado a propósito.", 2),
+    ("Plano arrugado", "Un corte vertical del Silo donde aparece una puerta sellada bajo el nivel 150.", 3),
+]
+
+ULTIMAS_PALABRAS_LIMPIEZA = [
+    "No es lo que nos muestran en la Cafetería.",
+    "La Pantalla miente. Sigan buscando bajo el generador.",
+    "Prometí que no limpiaría... y aun así me tiemblan las manos.",
+    "El Pacto fue escrito para mantenernos quietos, no a salvo.",
+    "Si ven el lente limpio, pregúntense qué cambió allá fuera.",
+    "Recuerden lo que oculta TI detrás del muro de servidores."
+]
+
 RUMORES_ALEATORIOS = [
-    "Un clérigo juró ver el rostro del Profeta Perdido en el reflejo del generador.",
-    "Dicen que el Consejo está escondiendo raciones en los pisos superiores.",
-    "Se escucharon cánticos extraños viajando por los ductos de ventilación.",
-    "Un apagón menor en el piso 142 dejó un mensaje grabado en los paneles.",
-    "La Hermandad del Subsuelo planea exigir más energía antes del próximo ciclo.",
-    "Dicen que el agua reciclada del sector medio sabe distinta desde anoche.",
-    "El Consejo teme que una nueva profecía incite una revuelta en el fondo.",
-    "Un técnico afirmó que las luces parpadearon tres veces: señal del Profeta."
+    "Un operario de TI vio la imagen de la Pantalla congelarse durante tres segundos.",
+    "Dicen que detrás de los espejos de los dormitorios hay cámaras de Judicial.",
+    "En la Profundidad juran que la bomba principal late sobre una cámara sellada.",
+    "Alguien encontró un disco duro antiguo escondido en un ducto de ventilación.",
+    "Dos guardias bajaron cuarenta pisos sin decir palabra tras revisar el archivo de TI.",
+    "Se escuchan murmullos en la escalera: alguien escribió '18' con tiza junto al mamparo.",
+    "Dicen que el sensor de la Cafetería no se ensucia solo por el polvo.",
+    "Un residente de Los Medios empezó a temblar con el Síndrome tras leer un papel viejo.",
+    "Mecánica advierte que un corte más del Generador dejará a oscuras a Los Altos.",
+    "En el descansillo del P1 se halló un mensaje rayado: 'NO LIMPIES'."
 ]
 
 
@@ -164,21 +191,115 @@ def autorizar() -> bool:
 
 
 def estrato_de_piso(numero: int) -> str:
-    if numero <= 50:
-        return "Alto"
+    if numero <= 35:
+        return "Los Altos"
     if numero <= 100:
-        return "Medio"
-    return "Marginado"
+        return "Los Medios"
+    return "La Profundidad"
+
+
+def sector_de_piso(numero: int, tipo: str = "") -> str:
+    """Asigna nombres icónicos del universo Silo a cada nivel."""
+    especiales = {
+        1: "Esclusa / Cafetería y Pantalla",
+        2: "Jardín del Alcalde",
+        3: "Oficina de Judicial",
+        4: "Servidores TI (Clasificado)",
+        5: "Alcaldía y Archivo del Pacto",
+        6: "Estación del Sheriff Superior",
+        10: "Granja Hidropónica Norte",
+        20: "Clínica Médica Alta",
+        35: "Límite de Los Altos",
+        45: "Puesto del Sheriff Medio",
+        60: "Archivo y Biblioteca del Pacto",
+        75: "Talleres y Mercado de Los Medios",
+        90: "Clínica de la Escalera",
+        100: "Límite de Los Medios",
+        115: "Fundición y Reciclaje",
+        125: "Bomba de Agua Principal",
+        135: "Control de Presión y Vapor",
+        140: "Entrada a Mecánica",
+        145: "Turbinas del Generador",
+        148: "Taller Central de Mecánica",
+        150: "Generador Principal · Cimiento",
+    }
+    if numero in especiales:
+        return especiales[numero]
+    if numero >= 140:
+        return "Mecánica — Turbinas"
+    if tipo == "Hidroponia":
+        return "Granja Hidropónica"
+    if tipo == "Cocina":
+        return "Comedor y Raciones"
+    if tipo == "Generador":
+        return "Mecánica y Vapor"
+    if numero <= 35:
+        return "Vivienda · Los Altos"
+    if numero <= 100:
+        return "Vivienda · Los Medios"
+    return "Vivienda · La Profundidad"
+
+
+def tipo_de_piso(numero: int) -> str:
+    if numero == 1:
+        return "Cafeteria"
+    if numero in (2, 5):
+        return "Alcaldia"
+    if numero in (3, 4):
+        return "Judicial"
+    if numero in (6, 45):
+        return "Sheriff"
+    if numero in (20, 90):
+        return "Clinica"
+    if numero >= 140:
+        return "Generador"
+    if numero % 10 == 0:
+        return "Hidroponia"
+    if numero % 5 == 0:
+        return "Cocina"
+    return "Vivienda"
 
 
 def rango_por_estrato(numero: int) -> str:
-    if numero <= 10:
-        return random.choice(["Arconte del Consejo", "Sumo Sacerdote", "Alto Magistrado"])
-    if numero <= 50:
-        return random.choice(["Delegado del Consejo", "Clérigo Mayor", "Burgues"])
+    if numero <= 6:
+        return random.choice(["Alcalde Adjunto", "Director de TI", "Agente de Judicial", "Archivista del Pacto"])
+    if numero <= 35:
+        return random.choice(["Delegado del Pacto", "Inspector de Judicial", "Oficial de TI", "Supervisor de Cafetería"])
     if numero <= 100:
-        return random.choice(["Oficial de Guardia", "Capataz de Gremio", "Predicador"])
-    return random.choice(["Obrero del Subsuelo", "Custodio de Turbina", "Disidente Marginado"])
+        return random.choice(["Ayudante del Sheriff", "Capataz de Granja", "Médico de Turno", "Escriba de Los Medios"])
+    return random.choice(["Ingeniero de Mecánica", "Operario de Turbina", "Sombra de la Profundidad", "Técnico de Bombas"])
+
+
+def ejecutar_limpieza(db, agente: dict, motivo: str, dia: int, hora: int) -> dict:
+    """Envía a un residente por la Esclusa (Nivel 1) a limpiar el sensor exterior."""
+    ultimas = random.choice(ULTIMAS_PALABRAS_LIMPIEZA)
+    db.execute(
+        "UPDATE agentes SET vivo = 0, en_limpieza = 1, sospecha = 100 WHERE id = ?",
+        (agente["id"],)
+    )
+    db.execute(
+        """INSERT INTO limpiezas (agente_nombre, piso_origen, rango, motivo, limpio_sensor, ultimas_palabras, dia, hora)
+           VALUES (?, ?, ?, ?, 1, ?, ?, ?)""",
+        (agente["nombre"], agente["piso_actual"], agente.get("rango", ""), motivo, ultimas, dia, hora)
+    )
+    db.execute(
+        "UPDATE reliquias SET estado = 'confiscada', portador_id = NULL, portador_nombre = 'Archivo de Judicial' WHERE portador_id = ? AND estado = 'oculta'",
+        (agente["id"],)
+    )
+    desc = (
+        f"🧹 LA LIMPIEZA (Esclusa P1): {agente['nombre']} (P{agente['piso_actual']} · {agente.get('rango', '')}) "
+        f"salió a limpiar el sensor. Motivo: {motivo}. Últimas palabras: \"{ultimas}\""
+    )
+    db.execute(
+        "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+        (1, "ESCLUSA / JUDICIAL", "salir", desc, dia, hora)
+    )
+    db.execute(
+        """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora, tipo_efecto, efecto_aplicado)
+           VALUES (?, 1, 'La Pantalla', ?, ?, ?, 'politica', 1)""",
+        (f"{agente['nombre']} limpió el sensor en P1 y desapareció más allá de la colina.", dia, hora, dia * 24 + hora)
+    )
+    return {"nombre": agente["nombre"], "piso": agente["piso_actual"], "ultimas_palabras": ultimas, "descripcion": desc}
 
 
 def calcular_energia_desde_global(numero: int, elec_global: int) -> int:
@@ -347,13 +468,20 @@ def init_db():
         "ALTER TABLE estado_silo ADD COLUMN orden_politico INTEGER DEFAULT 70",
         "ALTER TABLE estado_silo ADD COLUMN fe_global INTEGER DEFAULT 65",
         "ALTER TABLE estado_silo ADD COLUMN bajas INTEGER DEFAULT 0",
-        "ALTER TABLE pisos ADD COLUMN estrato TEXT DEFAULT 'Medio'",
+        "ALTER TABLE estado_silo ADD COLUMN sensor_claridad INTEGER DEFAULT 72",
+        "ALTER TABLE estado_silo ADD COLUMN limpiezas_total INTEGER DEFAULT 0",
+        "ALTER TABLE estado_silo ADD COLUMN vigilancia_judicial INTEGER DEFAULT 45",
+        "ALTER TABLE pisos ADD COLUMN estrato TEXT DEFAULT 'Los Medios'",
+        "ALTER TABLE pisos ADD COLUMN sector TEXT DEFAULT ''",
         "ALTER TABLE agentes ADD COLUMN rango TEXT DEFAULT 'Ciudadano'",
-        "ALTER TABLE agentes ADD COLUMN faccion TEXT DEFAULT 'Iglesia del Profeta Perdido'",
-        "ALTER TABLE agentes ADD COLUMN secta TEXT DEFAULT 'Ortodoxos del Profeta'",
+        "ALTER TABLE agentes ADD COLUMN faccion TEXT DEFAULT 'Alcaldía y El Pacto'",
+        "ALTER TABLE agentes ADD COLUMN secta TEXT DEFAULT 'Ortodoxos del Pacto'",
         "ALTER TABLE agentes ADD COLUMN devocion INTEGER DEFAULT 60",
         "ALTER TABLE agentes ADD COLUMN vivo INTEGER DEFAULT 1",
         "ALTER TABLE agentes ADD COLUMN salud INTEGER DEFAULT 100",
+        "ALTER TABLE agentes ADD COLUMN sospecha INTEGER DEFAULT 0",
+        "ALTER TABLE agentes ADD COLUMN sindrome INTEGER DEFAULT 0",
+        "ALTER TABLE agentes ADD COLUMN en_limpieza INTEGER DEFAULT 0",
         "ALTER TABLE rumores ADD COLUMN visible_desde_hora INTEGER DEFAULT 0",
         "ALTER TABLE rumores ADD COLUMN tipo_efecto TEXT DEFAULT 'tension'",
         "ALTER TABLE rumores ADD COLUMN efecto_aplicado INTEGER DEFAULT 0",
@@ -364,48 +492,116 @@ def init_db():
         except Exception:
             pass
 
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS reliquias (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            descripcion TEXT NOT NULL,
+            piso_actual INTEGER NOT NULL,
+            portador_id INTEGER,
+            portador_nombre TEXT DEFAULT 'Sin portador',
+            nivel_peligro INTEGER DEFAULT 1,
+            estado TEXT DEFAULT 'oculta',
+            hallada_dia INTEGER DEFAULT 1,
+            hallada_hora INTEGER DEFAULT 8,
+            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS limpiezas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            agente_nombre TEXT NOT NULL,
+            piso_origen INTEGER NOT NULL,
+            rango TEXT DEFAULT '',
+            motivo TEXT NOT NULL,
+            limpio_sensor INTEGER DEFAULT 1,
+            ultimas_palabras TEXT DEFAULT '',
+            dia INTEGER NOT NULL,
+            hora INTEGER NOT NULL,
+            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     elec_global = silo["electricidad_total"] if silo else 100
 
     existe = db.query_one("SELECT COUNT(*) AS total FROM pisos")["total"]
     if existe == 0:
         for n in range(1, TOTAL_PISOS + 1):
-            tipo = "Generador" if n >= 140 else "Hidroponia" if n % 10 == 0 else "Cocina" if n % 5 == 0 else "Vivienda"
+            tipo = tipo_de_piso(n)
             db.execute(
-                """INSERT INTO pisos (numero, tipo, estado, energia_local, comida_local, estrato)
-                   VALUES (?, ?, 'normal', ?, ?, ?)""",
-                (n, tipo, calcular_energia_desde_global(n, elec_global), calcular_comida_base(n), estrato_de_piso(n))
+                """INSERT INTO pisos (numero, tipo, sector, estado, energia_local, comida_local, estrato)
+                   VALUES (?, ?, ?, 'normal', ?, ?, ?)""",
+                (n, tipo, sector_de_piso(n, tipo), calcular_energia_desde_global(n, elec_global), calcular_comida_base(n), estrato_de_piso(n))
             )
     else:
         db.execute("""
             UPDATE pisos SET estrato = CASE
-                WHEN numero <= 50 THEN 'Alto'
-                WHEN numero <= 100 THEN 'Medio'
-                ELSE 'Marginado'
+                WHEN numero <= 35 THEN 'Los Altos'
+                WHEN numero <= 100 THEN 'Los Medios'
+                ELSE 'La Profundidad'
             END
         """)
+        for row_p in db.query_all("SELECT numero, tipo, sector FROM pisos"):
+            if not row_p.get("sector"):
+                nuevo_tipo = tipo_de_piso(row_p["numero"]) if row_p["numero"] in (1, 2, 3, 4, 5, 6, 20, 45, 90) else row_p["tipo"]
+                db.execute(
+                    "UPDATE pisos SET tipo = ?, sector = ? WHERE numero = ?",
+                    (nuevo_tipo, sector_de_piso(row_p["numero"], nuevo_tipo), row_p["numero"])
+                )
 
     total_agentes = db.query_one("SELECT COUNT(*) AS total FROM agentes")["total"]
     if total_agentes == 0:
         for n in range(1, TOTAL_PISOS + 1):
-            objetivo = 2 if (n <= 5 or n >= 145 or n % 25 == 0) else 1
+            objetivo = 2 if (n <= 6 or n >= 145 or n % 25 == 0) else 1
             for i in range(objetivo):
+                rol = (
+                    "Judicial" if n == 3 else
+                    "Ingeniero TI" if n == 4 else
+                    "Sheriff" if n in (6, 45) else
+                    "Medico" if n in (20, 90) else
+                    "Mecanico" if n >= 140 else
+                    random.choice(ROLES)
+                )
+                faccion = (
+                    "Judicial" if rol == "Judicial" else
+                    "TI (Sistemas)" if rol == "Ingeniero TI" else
+                    "Mecánica" if rol == "Mecanico" else
+                    random.choice(FACCIONES)
+                )
                 db.execute(
-                    """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, rasgo)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100, 1, ?)""",
+                    """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, sospecha, sindrome, en_limpieza, rasgo)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100, 1, ?, 0, 0, ?)""",
                     (
                         f"{random.choice(NOMBRES)}-{n}{'' if i == 0 else 'B'}",
-                        random.choice(ROLES),
+                        rol,
                         rango_por_estrato(n),
-                        random.choice(FACCIONES),
+                        faccion,
                         random.choice(SECTAS),
                         random.randint(35, 90),
                         n,
                         random.randint(10, 35),
                         random.randint(60, 95),
+                        random.randint(0, 22),
                         random.choice(RASGOS),
                     ),
                 )
+
+    # Sembrar reliquias iniciales si el archivo aún está vacío
+    total_reliquias = db.query_one("SELECT COUNT(*) AS total FROM reliquias")["total"]
+    if total_reliquias == 0:
+        muestra_reliquias = random.sample(RELIQUIAS_CATALOGO, min(6, len(RELIQUIAS_CATALOGO)))
+        candidatos = db.query_all("SELECT id, nombre, piso_actual FROM agentes WHERE COALESCE(vivo, 1) = 1 ORDER BY RANDOM() LIMIT 6")
+        for idx, (nom_r, desc_r, pel_r) in enumerate(muestra_reliquias):
+            cand = candidatos[idx] if idx < len(candidatos) else None
+            p_num = cand["piso_actual"] if cand else random.randint(25, 148)
+            db.execute(
+                """INSERT INTO reliquias (nombre, descripcion, piso_actual, portador_id, portador_nombre, nivel_peligro, estado, hallada_dia, hallada_hora)
+                   VALUES (?, ?, ?, ?, ?, ?, 'oculta', 1, 8)""",
+                (nom_r, desc_r, p_num, cand["id"] if cand else None, cand["nombre"] if cand else "Escondida en ducto", pel_r)
+            )
+            if cand:
+                db.execute("UPDATE agentes SET sospecha = MIN(100, sospecha + ?) WHERE id = ?", (pel_r * 10, cand["id"]))
 
     sincronizar_energia_pisos(db, elec_global)
     db.commit()
@@ -459,8 +655,17 @@ def api_estado():
     db = DB()
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
-    ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 12")
+    for p in pisos:
+        p["sector"] = p.get("sector") or sector_de_piso(p["numero"], p.get("tipo", ""))
+    ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 18")
     rumores = db.query_all("SELECT * FROM rumores ORDER BY id DESC LIMIT 15")
+    reliquias = db.query_all("SELECT * FROM reliquias ORDER BY id DESC LIMIT 20")
+    limpiezas = db.query_all("SELECT * FROM limpiezas ORDER BY id DESC LIMIT 15")
+    sospechosos = db.query_all(
+        """SELECT id, nombre, piso_actual, rol, rango, COALESCE(sospecha, 0) AS sospecha, COALESCE(sindrome, 0) AS sindrome
+           FROM agentes WHERE COALESCE(vivo, 1) = 1 AND COALESCE(sospecha, 0) > 0
+           ORDER BY COALESCE(sospecha, 0) DESC LIMIT 6"""
+    )
     conteo_rows = db.query_all(
         "SELECT piso_actual, COUNT(*) AS total FROM agentes WHERE COALESCE(vivo, 1) = 1 GROUP BY piso_actual"
     )
@@ -473,6 +678,9 @@ def api_estado():
         "pisos": pisos,
         "ultimos": ultimos,
         "rumores": rumores,
+        "reliquias": reliquias,
+        "limpiezas": limpiezas,
+        "sospechosos": sospechosos,
         "agentes_por_piso": agentes_por_piso
     }
     _CACHE_ESTADO["data"] = payload
@@ -487,12 +695,16 @@ def api_piso(numero):
     if not piso:
         db.close()
         return jsonify({"error": "Piso no encontrado"}), 404
+    piso["sector"] = piso.get("sector") or sector_de_piso(piso["numero"], piso.get("tipo", ""))
 
     agentes = db.query_all(
         "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1", (numero,)
     )
     mensajes = db.query_all(
         "SELECT * FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 30", (numero,)
+    )
+    reliquias = db.query_all(
+        "SELECT * FROM reliquias WHERE piso_actual = ? ORDER BY id DESC", (numero,)
     )
 
     relaciones = []
@@ -504,7 +716,7 @@ def api_piso(numero):
                     relaciones.append({"a": agentes[i]["nombre"], "b": agentes[j]["nombre"], **rel})
 
     db.close()
-    return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes, "relaciones": relaciones})
+    return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes, "relaciones": relaciones, "reliquias": reliquias})
 
 
 @app.route("/api/rumor", methods=["POST"])
@@ -565,6 +777,10 @@ def ejecutar_evento_fisico():
     elec, comida = silo["electricidad_total"], silo["comida_total"]
     orden = silo.get("orden_politico", 70)
     fe = silo.get("fe_global", 65)
+    sensor = silo.get("sensor_claridad", 72)
+    vigilancia = silo.get("vigilancia_judicial", 45)
+    limpiezas_total = silo.get("limpiezas_total", 0)
+    bajas = silo.get("bajas", 0)
 
     if tipo == "apagon":
         elec = max(5, elec - 35)
@@ -589,15 +805,15 @@ def ejecutar_evento_fisico():
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 20) WHERE piso_actual >= 140 AND COALESCE(vivo, 1) = 1")
         orden = max(0, orden - 8)
         piso_log, tipo_rumor = 145, "energia"
-        desc = "💥 SABOTAJE EN GENERADORES (140–150): La producción global cayó y se requieren reparaciones."
+        desc = "💥 SABOTAJE EN MECÁNICA (140–150): La turbina principal sufrió daños y se requieren reparaciones."
     elif tipo == "cortar_piso":
         db.execute("UPDATE pisos SET comida_local = 5, estado = 'alerta' WHERE numero = ?", (piso_num,))
         db.execute(
-            "UPDATE agentes SET energia = MAX(0, energia - 20), hambre = MIN(100, hambre + 15) WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1",
+            "UPDATE agentes SET energia = MAX(0, energia - 20), hambre = MIN(100, hambre + 15), sospecha = MIN(100, COALESCE(sospecha, 0) + 12) WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1",
             (piso_num,)
         )
         piso_log, tipo_rumor = piso_num, "politica"
-        desc = f"🔒 AISLAMIENTO POLÍTICO: El Consejo cortó suministros y aisló el Piso {piso_num}."
+        desc = f"🔒 AISLAMIENTO DEL PACTO: Judicial cortó suministros y selló el Piso {piso_num}."
     elif tipo == "bendicion":
         elec = min(100, elec + 25)
         comida = min(100, comida + 25)
@@ -607,14 +823,78 @@ def ejecutar_evento_fisico():
         db.execute("UPDATE pisos SET comida_local = MIN(100, comida_local + 25), estado = 'charla'")
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 20), hambre = MAX(0, hambre - 20), salud = MIN(100, salud + 15) WHERE COALESCE(vivo, 1) = 1")
         piso_log, tipo_rumor = 1, "fe"
-        desc = "✨ MILAGRO DEL PROFETA: La energía global y las reservas se restauraron súbitamente."
+        desc = "✨ BENDICIÓN DEL SILO: El Generador se estabilizó y las raciones se recuperaron."
+    elif tipo == "limpieza":
+        objetivo = db.query_one(
+            "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1 ORDER BY COALESCE(sospecha, 0) DESC LIMIT 1",
+            (piso_num,)
+        )
+        if not objetivo:
+            objetivo = db.query_one(
+                "SELECT * FROM agentes WHERE COALESCE(vivo, 1) = 1 ORDER BY COALESCE(sospecha, 0) DESC LIMIT 1"
+            )
+        if not objetivo:
+            db.close()
+            return jsonify({"ok": False, "error": "No hay residentes vivos para enviar a limpiar."}), 400
+        info_l = ejecutar_limpieza(db, objetivo, "Orden directa de Judicial / La Esclusa", dia, hora)
+        sensor = 100
+        limpiezas_total += 1
+        bajas += 1
+        orden = min(100, orden + 8)
+        vigilancia = min(100, vigilancia + 10)
+        fe = max(0, fe - 3)
+        piso_log, tipo_rumor = 1, "politica"
+        desc = info_l["descripcion"]
+    elif tipo == "redada_judicial":
+        confiscadas = db.query_all(
+            "SELECT id, nombre FROM reliquias WHERE piso_actual = ? AND estado = 'oculta'",
+            (piso_num,)
+        )
+        if confiscadas:
+            db.execute(
+                "UPDATE reliquias SET estado = 'confiscada', portador_id = NULL, portador_nombre = 'Archivo de Judicial' WHERE piso_actual = ? AND estado = 'oculta'",
+                (piso_num,)
+            )
+        db.execute(
+            "UPDATE agentes SET sospecha = MIN(100, COALESCE(sospecha, 0) + 18), sindrome = CASE WHEN COALESCE(sospecha, 0) + 18 >= 55 THEN 1 ELSE COALESCE(sindrome, 0) END WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1",
+            (piso_num,)
+        )
+        db.execute("UPDATE pisos SET estado = 'alerta' WHERE numero = ?", (piso_num,))
+        orden = min(100, orden + 6)
+        vigilancia = min(100, vigilancia + 12)
+        piso_log, tipo_rumor = piso_num, "politica"
+        desc = (
+            f"🕵️ REDADA DE JUDICIAL en P{piso_num}: se registraron viviendas y ductos."
+            + (f" Confiscadas {len(confiscadas)} reliquia(s): {', '.join(c['nombre'] for c in confiscadas)}." if confiscadas else " Sin reliquias halladas.")
+        )
+    elif tipo == "lectura_pacto":
+        orden = min(100, orden + 12)
+        fe = min(100, fe + 8)
+        vigilancia = max(0, vigilancia - 6)
+        db.execute("UPDATE agentes SET sospecha = MAX(0, COALESCE(sospecha, 0) - 8), devocion = MIN(100, devocion + 6) WHERE COALESCE(vivo, 1) = 1")
+        piso_log, tipo_rumor = 5, "fe"
+        desc = "📜 LECTURA DEL PACTO: La voz del Alcalde resuena por toda la escalera de caracol."
+    elif tipo == "fallo_pantalla":
+        sensor = max(10, sensor - 38)
+        orden = max(0, orden - 10)
+        fe = max(0, fe - 6)
+        db.execute("UPDATE pisos SET estado = 'alerta' WHERE numero <= 5")
+        piso_log, tipo_rumor = 1, "panico"
+        desc = "📺 FALLO EN LA PANTALLA (P1): La imagen de la colina parpadeó y mostró estática antes de oscurecerse."
+    elif tipo == "mantenimiento_gen":
+        elec = min(100, elec + 22)
+        sincronizar_energia_pisos(db, elec)
+        db.execute("UPDATE pisos SET estado = 'normal' WHERE numero >= 140")
+        orden = min(100, orden + 4)
+        piso_log, tipo_rumor = 150, "energia"
+        desc = "🔧 MANTENIMIENTO EN LA PROFUNDIDAD: Mecánica purgó el vapor y restauró la turbina principal."
     else:
         db.close()
         return jsonify({"ok": False, "error": "Tipo de evento no válido"}), 400
 
     db.execute(
-        "UPDATE estado_silo SET electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ? WHERE id = 1",
-        (elec, comida, orden, fe)
+        "UPDATE estado_silo SET electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ?, sensor_claridad = ?, vigilancia_judicial = ?, limpiezas_total = ?, bajas = ? WHERE id = 1",
+        (elec, comida, orden, fe, sensor, vigilancia, limpiezas_total, bajas)
     )
     db.execute(
         "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
@@ -623,7 +903,7 @@ def ejecutar_evento_fisico():
     db.execute(
         """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora, tipo_efecto, efecto_aplicado)
            VALUES (?, ?, ?, ?, ?, ?, ?, 1)""",
-        (desc, piso_log, "Profeta Perdido", dia, hora, hora_abs, tipo_rumor)
+        (desc, piso_log, "Control del Silo", dia, hora, hora_abs, tipo_rumor)
     )
     registrar_accion_web(db, tipo.upper(), desc, dia, hora)
     db.commit()
@@ -631,11 +911,14 @@ def ejecutar_evento_fisico():
     invalidar_cache()
 
     enviar_notificacion(
-        f"🛠 ACCIÓN WEB — CONTROL FÍSICO | Día {dia} · {hora:02d}:00\n"
+        f"🛠 ACCIÓN WEB — CONTROL DEL SILO | Día {dia} · {hora:02d}:00\n"
         f"{desc}\n"
-        f"Global -> ⚡ {elec}% | 🍲 {comida}% | ⚖️ Orden {orden}% | 🙏 Fe {fe}%"
+        f"Global -> ⚡ {elec}% | 🍲 {comida}% | 📜 Pacto {orden}% | 📺 Sensor {sensor}%"
     )
-    return jsonify({"ok": True, "descripcion": desc, "elec": elec, "comida": comida, "orden": orden, "fe": fe})
+    return jsonify({
+        "ok": True, "descripcion": desc, "elec": elec, "comida": comida,
+        "orden": orden, "fe": fe, "sensor": sensor, "limpiezas_total": limpiezas_total
+    })
 
 
 @app.route("/tick", methods=["POST", "GET"])
@@ -657,25 +940,37 @@ def tick():
     orden = silo.get("orden_politico", 70)
     fe = silo.get("fe_global", 65)
     bajas_total = silo.get("bajas", 0)
+    sensor = silo.get("sensor_claridad", 72)
+    vigilancia = silo.get("vigilancia_judicial", 45)
+    limpiezas_total = silo.get("limpiezas_total", 0)
     hora_abs_actual = nuevo_dia * 24 + nueva_hora
+
+    # El polvo se acumula lentamente sobre el sensor de la Cafetería (P1)
+    if nueva_hora % 2 == 0:
+        sensor = max(8, sensor - random.randint(1, 2))
+    vigilancia = max(10, min(100, vigilancia + (2 if orden < 55 else -1)))
 
     db.execute("""
         UPDATE agentes SET
             hambre = MIN(100, hambre + CASE
-                WHEN piso_actual <= 50 THEN 1
+                WHEN piso_actual <= 35 THEN 1
                 WHEN piso_actual <= 100 THEN 2
                 ELSE 4 END + CASE
                 WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local <= 15 OR comida_local <= 15) THEN 6
                 ELSE 0 END),
             energia = MAX(0, energia - CASE
-                WHEN piso_actual <= 50 THEN 1
+                WHEN piso_actual <= 35 THEN 1
                 WHEN piso_actual <= 100 THEN 3
                 ELSE 5 END),
             salud = MIN(100, MAX(0, salud + CASE
                 WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local <= 15 OR comida_local <= 15) THEN -12
                 WHEN (hambre >= 90 OR energia <= 5) THEN -10
                 WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local >= 50 AND comida_local >= 50) THEN 3
-                ELSE 0 END))
+                ELSE 0 END)),
+            sindrome = CASE
+                WHEN (COALESCE(sospecha, 0) >= 55 OR (salud <= 55 AND energia <= 35)) THEN 1
+                WHEN (COALESCE(sospecha, 0) <= 25 AND salud >= 75 AND energia >= 55) THEN 0
+                ELSE COALESCE(sindrome, 0) END
         WHERE COALESCE(vivo, 1) = 1
     """)
 
@@ -697,13 +992,13 @@ def tick():
         )
 
     rumor_espontaneo = ""
-    if random.random() < 0.20:
+    if random.random() < 0.22:
         rumor_espontaneo = random.choice(RUMORES_ALEATORIOS)
         piso_r = random.randint(1, TOTAL_PISOS)
         db.execute(
             """INSERT INTO rumores (texto, piso_origen, creado_por, dia, hora, visible_desde_hora, tipo_efecto, efecto_aplicado)
                VALUES (?, ?, ?, ?, ?, ?, ?, 0)""",
-            (rumor_espontaneo, piso_r, "Susurro Anónimo", nuevo_dia, nueva_hora, hora_abs_actual, clasificar_efecto_rumor(rumor_espontaneo))
+            (rumor_espontaneo, piso_r, "Susurro en la Escalera", nuevo_dia, nueva_hora, hora_abs_actual, clasificar_efecto_rumor(rumor_espontaneo))
         )
 
     rumores_por_aplicar = db.query_all(
@@ -725,6 +1020,7 @@ def tick():
         return jsonify({"ok": False, "error": "Todos los habitantes han muerto."}), 400
 
     piso = db.query_one("SELECT * FROM pisos WHERE numero = ?", (agente["piso_actual"],))
+    piso["sector"] = piso.get("sector") or sector_de_piso(piso["numero"], piso.get("tipo", ""))
     companero = db.query_one(
         "SELECT * FROM agentes WHERE piso_actual = ? AND id != ? AND COALESCE(vivo, 1) = 1 ORDER BY RANDOM() LIMIT 1",
         (piso["numero"], agente["id"])
@@ -741,7 +1037,7 @@ def tick():
         "SELECT id, texto FROM rumores WHERE COALESCE(visible_desde_hora, 0) <= ? ORDER BY RANDOM() LIMIT 2",
         (hora_abs_actual,)
     )
-    contexto_rumores = " | ".join([r["texto"][:80] for r in rumores_activos]) if rumores_activos else "Solo escrituras del Profeta."
+    contexto_rumores = " | ".join([r["texto"][:80] for r in rumores_activos]) if rumores_activos else "Solo las cláusulas de El Pacto."
 
     decision = pensar_agente(
         agente,
@@ -753,6 +1049,7 @@ def tick():
             "comida_total": comida,
             "orden_politico": orden,
             "fe_global": fe,
+            "sensor_claridad": sensor,
         },
         contexto_chat,
         contexto_rumores,
@@ -765,8 +1062,10 @@ def tick():
     respuesta_companero = decision.get("respuesta_companero", "")
     nuevo_rumor = decision.get("nuevo_rumor", "")
     c_local = piso["comida_local"]
-    nuevo_estado_piso = "charla" if accion in ("hablar", "rezar", "predicar", "conspirar", "herejia") else "normal"
+    nuevo_estado_piso = "charla" if accion in ("hablar", "rezar", "predicar", "conspirar", "herejia", "investigar", "vigilar") else "normal"
     eventos_cooperacion = []
+    eventos_silo = []
+    sospecha_delta = decision.get("cambio_sospecha", 0)
 
     # 1. Bonus de trabajo en equipo si hay aliado (afinidad >= 35)
     es_equipo = bool(companero and relacion and relacion.get("afinidad", 0) >= 35)
@@ -777,6 +1076,7 @@ def tick():
         elec = min(100, elec + 9 + bonus_elec)
         comida = max(0, comida - 2)
         c_local = max(0, c_local - 2)
+        sospecha_delta -= 2
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 5), hambre = MIN(100, hambre + 4), salud = MIN(100, salud + 5), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
         if es_equipo:
             delta_extra_afinidad += 3
@@ -789,6 +1089,7 @@ def tick():
         elec = max(0, elec - 2)
         comida = min(100, comida + 9 + bonus_com)
         c_local = min(100, c_local + 18 + bonus_local)
+        sospecha_delta -= 1
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 2), hambre = MAX(0, hambre - 35), salud = MIN(100, salud + 10), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
         if es_equipo:
             delta_extra_afinidad += 3
@@ -806,28 +1107,91 @@ def tick():
         orden = min(100, orden + 2)
         fe = min(100, fe + 3)
         c_local = min(100, c_local + 2)
+        sospecha_delta -= 4
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 10), hambre = MAX(0, hambre - 2), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
     elif accion == "predicar":
         elec = max(0, elec - 1)
         orden = min(100, orden + 2)
         fe = min(100, fe + 5)
+        sospecha_delta -= 5
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 3), devocion = MAX(0, MIN(100, devocion + 6 + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
     elif accion == "herejia":
         orden = max(0, orden - 4)
         fe = max(0, fe - 6)
+        sospecha_delta += 14
+        vigilancia = min(100, vigilancia + 3)
         nuevo_estado_piso = "alerta"
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 3), devocion = MAX(0, MIN(100, devocion - 8 + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
     elif accion == "conspirar":
         elec = max(0, elec - 1)
         comida = max(0, comida - 1)
         orden = max(0, orden - 5)
+        sospecha_delta += 16
+        vigilancia = min(100, vigilancia + 4)
         nuevo_estado_piso = "alerta"
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 5), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
+    elif accion == "investigar":
+        sospecha_delta += 10
+        vigilancia = min(100, vigilancia + 2)
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), devocion = MAX(0, MIN(100, devocion - 3 + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
+        if random.random() < 0.35:
+            nom_r, desc_r, pel_r = random.choice(RELIQUIAS_CATALOGO)
+            db.execute(
+                """INSERT INTO reliquias (nombre, descripcion, piso_actual, portador_id, portador_nombre, nivel_peligro, estado, hallada_dia, hallada_hora)
+                   VALUES (?, ?, ?, ?, ?, ?, 'oculta', ?, ?)""",
+                (nom_r, desc_r, piso["numero"], agente["id"], agente["nombre"], pel_r, nuevo_dia, nueva_hora)
+            )
+            sospecha_delta += pel_r * 5
+            desc_rel = f"🔎 RELIQUIA PROHIBIDA: {agente['nombre']} halló '{nom_r}' en el Piso {piso['numero']}."
+            eventos_silo.append(desc_rel)
+            db.execute("INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)", (piso["numero"], "ARCHIVO", "investigar", desc_rel, nuevo_dia, nueva_hora))
+    elif accion == "vigilar":
+        orden = min(100, orden + 3)
+        vigilancia = min(100, vigilancia + 4)
+        sospecha_delta -= 6
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 3) WHERE id = ?", (agente["id"],))
+        reliquia_local = db.query_one("SELECT * FROM reliquias WHERE piso_actual = ? AND estado = 'oculta' LIMIT 1", (piso["numero"],))
+        if reliquia_local:
+            db.execute(
+                "UPDATE reliquias SET estado = 'confiscada', portador_id = NULL, portador_nombre = 'Archivo de Judicial' WHERE id = ?",
+                (reliquia_local["id"],)
+            )
+            desc_conf = f"🕵️ CONFISCACIÓN: {agente['nombre']} incautó la reliquia '{reliquia_local['nombre']}' en P{piso['numero']}."
+            eventos_silo.append(desc_conf)
+            db.execute("INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)", (piso["numero"], "JUDICIAL", "vigilar", desc_conf, nuevo_dia, nueva_hora))
+            if reliquia_local.get("portador_id"):
+                db.execute("UPDATE agentes SET sospecha = MIN(100, COALESCE(sospecha, 0) + 25) WHERE id = ?", (reliquia_local["portador_id"],))
+    elif accion == "salir":
+        orden = max(0, orden - 6)
+        fe = max(0, fe - 4)
+        sospecha_delta += 28
+        vigilancia = min(100, vigilancia + 6)
+        nuevo_estado_piso = "alerta"
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), sindrome = 1 WHERE id = ?", (agente["id"],))
     else:
         elec = max(0, elec - 1)
         comida = max(0, comida - 1)
         c_local = max(0, c_local - 1)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), hambre = MIN(100, hambre + 3), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
+
+    # Aplicar sospecha y verificar si Judicial lo envía automáticamente a La Limpieza
+    nueva_sospecha = max(0, min(100, (agente.get("sospecha") or 0) + sospecha_delta))
+    db.execute(
+        "UPDATE agentes SET sospecha = ?, sindrome = CASE WHEN ? >= 55 THEN 1 ELSE COALESCE(sindrome, 0) END WHERE id = ?",
+        (nueva_sospecha, nueva_sospecha, agente["id"])
+    )
+    if nueva_sospecha >= 95 and agente.get("vivo", 1) == 1:
+        info_l = ejecutar_limpieza(
+            db, agente,
+            "Pidió salir / Sospecha crítica ante Judicial" if accion == "salir" else "Sospecha crítica y posesión prohibida",
+            nuevo_dia, nueva_hora
+        )
+        sensor = 100
+        limpiezas_total += 1
+        bajas_total += 1
+        orden = min(100, orden + 7)
+        eventos_silo.append(info_l["descripcion"])
+        bajas_tick.append(info_l["descripcion"])
 
     # 2. Compartir comida / apoyo directo si el compañero está en crisis
     if companero and (companero.get("hambre", 0) >= 75 or companero.get("salud", 100) <= 45):
@@ -851,7 +1215,7 @@ def tick():
     rel_actualizada = None
     if companero:
         delta = decision.get("cambio_afinidad", 0) + delta_extra_afinidad
-        if agente.get("secta") != companero.get("secta") and accion in ("predicar", "herejia"):
+        if agente.get("secta") != companero.get("secta") and accion in ("predicar", "herejia", "salir"):
             delta -= 4
         rel_actualizada = actualizar_relacion(
             db, agente["id"], companero["id"], delta, decision.get("recuerdo_relacion", "")
@@ -878,7 +1242,7 @@ def tick():
             )
 
     # 4. Migración / auxilio entre pisos si el actual está estable y sobra gente
-    if companero and c_local >= 40 and piso["energia_local"] >= 30 and random.random() < 0.35:
+    if nueva_sospecha < 95 and companero and c_local >= 40 and piso["energia_local"] >= 30 and random.random() < 0.35:
         destino = db.query_one("""
             SELECT p.numero, p.comida_local FROM pisos p
             WHERE p.numero != ?
@@ -896,7 +1260,7 @@ def tick():
                 "UPDATE agentes SET piso_actual = ? WHERE id = ?",
                 (destino["numero"], agente["id"])
             )
-            desc_mig = f"🚶 {agente['nombre']} bajó/subió del Piso {piso['numero']} al Piso {destino['numero']} para auxiliar el sector."
+            desc_mig = f"🚶 {agente['nombre']} subió/bajó por la escalera del P{piso['numero']} al P{destino['numero']} para auxiliar el sector."
             eventos_cooperacion.append(desc_mig)
             db.execute(
                 "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
@@ -915,13 +1279,13 @@ def tick():
                VALUES (?, ?, ?, ?, ?, ?, ?, 0)""",
             (nuevo_rumor, piso["numero"], agente["nombre"], nuevo_dia, nueva_hora, hora_abs_actual + 1, clasificar_efecto_rumor(nuevo_rumor)),
         )
-    elif rumores_activos and accion in ("hablar", "rezar", "predicar", "conspirar", "herejia"):
+    elif rumores_activos and accion in ("hablar", "rezar", "predicar", "conspirar", "herejia", "investigar", "salir"):
         rumor_propagar = random.choice(rumores_activos)
         db.execute("UPDATE rumores SET menciones = menciones + 1 WHERE id = ?", (rumor_propagar["id"],))
 
     db.execute(
-        "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ?, bajas = ? WHERE id = 1",
-        (nuevo_dia, nueva_hora, elec, comida, orden, fe, bajas_total),
+        "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ?, bajas = ?, sensor_claridad = ?, vigilancia_judicial = ?, limpiezas_total = ? WHERE id = 1",
+        (nuevo_dia, nueva_hora, elec, comida, orden, fe, bajas_total, sensor, vigilancia, limpiezas_total),
     )
     db.execute(
         "UPDATE pisos SET estado = ?, comida_local = ? WHERE numero = ?",
@@ -938,26 +1302,29 @@ def tick():
         )
 
     ultimas_web = db.query_all("SELECT tipo, descripcion, dia, hora FROM acciones_web ORDER BY id DESC LIMIT 2")
-    salud_actual = db.query_one("SELECT salud FROM agentes WHERE id = ?", (agente["id"],))["salud"]
+    salud_row = db.query_one("SELECT salud FROM agentes WHERE id = ?", (agente["id"],))
+    salud_actual = salud_row["salud"] if salud_row else 0
     db.commit()
     db.close()
     invalidar_cache()
 
     texto_notif = (
         f"🏢 SILO 150 | Día {nuevo_dia} · {nueva_hora:02d}:00\n"
-        f"📍 Piso {piso['numero']} ({piso['tipo']} · {piso.get('estrato', estrato_de_piso(piso['numero']))})\n"
+        f"📍 Piso {piso['numero']} ({piso['sector']} · {piso.get('estrato', estrato_de_piso(piso['numero']))})\n"
         f"👤 {agente['nombre']} [{agente.get('rango', '')} · {accion.upper()}]\n"
-        f"🙏 Secta: {agente.get('secta', 'Ortodoxos del Profeta')}\n"
+        f"🎭 {agente.get('faccion', '')} | Sospecha: {nueva_sospecha}%\n"
         f"💬 {mensaje}"
     )
     if companero and respuesta_companero:
         texto_notif += f"\n↩️ {companero['nombre']}: {respuesta_companero}"
     if rel_actualizada:
         texto_notif += f"\n🤝 Relación {agente['nombre']} ↔ {companero['nombre']}: {rel_actualizada['tipo']} ({rel_actualizada['afinidad']})"
+    if eventos_silo:
+        texto_notif += "\n\n📂 Eventos del Silo:\n" + "\n".join(f"• {e}" for e in eventos_silo)
     if eventos_cooperacion:
         texto_notif += "\n\n🤲 Cooperación:\n" + "\n".join(f"• {e}" for e in eventos_cooperacion)
     if rumor_espontaneo:
-        texto_notif += f"\n\n🎲 Rumor aleatorio: {rumor_espontaneo}"
+        texto_notif += f"\n\n🎲 Rumor en la escalera: {rumor_espontaneo}"
     if nuevo_rumor:
         texto_notif += f"\n\n🗣 Nuevo rumor: {nuevo_rumor}"
     if efectos_aplicados:
@@ -967,8 +1334,8 @@ def tick():
     if ultimas_web:
         texto_notif += "\n\n🕸 Acciones recientes web:\n" + "\n".join(f"• [{w['tipo']}] {w['descripcion']}" for w in ultimas_web)
     texto_notif += (
-        f"\n\n⚡ Global {elec}% (Local {e_local_actualizado}%) | 🍲 {comida}% | ⚖️ Orden {orden}% | 🙏 Fe {fe}%"
-        f"\n❤️ Salud {agente['nombre']}: {salud_actual}/100 | 💀 Bajas totales: {bajas_total}"
+        f"\n\n⚡ Red {elec}% (Local {e_local_actualizado}%) | 🍲 {comida}% | 📜 Pacto {orden}% | 📺 Sensor {sensor}%"
+        f"\n❤️ Salud {agente['nombre']}: {salud_actual}/100 | 🧹 Limpiezas: {limpiezas_total} | 💀 Bajas: {bajas_total}"
     )
     enviar_notificacion(texto_notif)
 
@@ -981,10 +1348,13 @@ def tick():
         "respuesta_companero": respuesta_companero,
         "relacion": rel_actualizada,
         "cooperacion": eventos_cooperacion,
+        "eventos_silo": eventos_silo,
         "nuevo_rumor": nuevo_rumor,
         "rumor_espontaneo": rumor_espontaneo,
         "efectos_aplicados": efectos_aplicados,
-        "bajas": bajas_tick
+        "bajas": bajas_tick,
+        "sensor_claridad": sensor,
+        "sospecha": nueva_sospecha
     })
 
 
