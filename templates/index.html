@@ -415,7 +415,9 @@
     }
 
     cargarEstado().then(() => verPiso(1));
-    setInterval(cargarEstado, 10000);
+    setInterval(() => {
+      if (!document.hidden) cargarEstado();
+    }, 30000);
   </script>
 </body>
 </html>

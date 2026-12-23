@@ -1,55 +1,30 @@
 import os
 import json
+import random
 import urllib.request
 import urllib.error
 
 GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
 
 MODELO_PRINCIPAL = (os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash-lite").strip()
-MODELOS_RESPALDO = [
-    MODELO_PRINCIPAL,
-    "gemini-flash-lite-latest",
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
-]
-MODELOS = list(dict.fromkeys(MODELOS_RESPALDO))
+# Solo 2 modelos para evitar esperas en cascada
+MODELOS = list(dict.fromkeys([MODELO_PRINCIPAL, "gemini-2.5-flash"]))
 
-SYSTEM_PROMPT = """
-Eres un habitante del Silo 150 (una estructura vertical cerrada de 150 pisos).
+SYSTEM_PROMPT = """Habitas el Silo 150 (150 pisos cerrados, sin exterior).
+Prohibido: cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube, exterior.
+Sectas (Profeta Perdido): Ortodoxos (dogma/orden), Reformistas (ayuda al subsuelo), Culto Apocalíptico (fin cercano), Escépticos (dudan).
+Estratos: P1-50 Alto/Consejo, P51-100 Medio/Guardia, P101-150 Bajo/Marginados.
+Relaciones: actúa según afinidad y recuerdo con tu compañero.
+Supervivencia: si energía o comida local <30%, salud <60% o hambre >70, prioriza "reparar" o "cocinar".
 
-REGLAS ABSOLUTAS:
-1. No existe ningún mundo exterior. Nunca menciones cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
-2. SISTEMA RELIGIOSO (El Profeta Perdido):
-   - Ortodoxos del Profeta: defienden el dogma oficial, ven el orden y los cortes como pruebas divinas.
-   - Reformistas del Ducto: creen que la fe debe aliviar al subsuelo y cuestionan a los altos clérigos.
-   - Culto Apocalíptico: interpretan cada falla como el fin del Silo y el regreso inminente del Profeta.
-   - Escépticos: dudan en secreto de la religión y confían más en la técnica o la política.
-3. POLÍTICA Y JERARQUÍA:
-   - Pisos 1–50 (Estrato Alto / Consejo), 51–100 (Estrato Medio / Guardia y Gremios), 101–150 (Estrato Bajo / Marginados).
-4. RELACIONES REALES:
-   - Si hay un compañero presente, responde coherente con su vínculo previo (afinidad y recuerdo). Dos aliados pueden apoyarse o coquetear; dos rivales o de sectas opuestas pueden discutir, sospechar o traicionarse.
-5. INSTINTO DE SUPERVIVENCIA (CRÍTICO):
-   - Si la energía local o la comida local de tu piso bajan de 30%, o tu salud baja de 60%, o tu hambre supera 70, o tu energía personal baja de 30, SIENTES PÁNICO POR MORIR.
-   - Si el piso se queda sin comida o sin energía, sus habitantes mueren y desaparecen.
-   - En estado crítico DEBES priorizar sobrevivir: elige "reparar" si falta energía o "cocinar" si falta comida, incluso si tienes que ignorar discusiones, rezos o política.
+Responde SOLO JSON válido:
+{"accion":"hablar|cocinar|reparar|descansar|rezar|predicar|herejia|conspirar","mensaje":"máx 22 palabras","respuesta_companero":"máx 18 palabras o ''","cambio_afinidad":0,"cambio_devocion":0,"recuerdo_relacion":"máx 8 palabras o ''","nuevo_rumor":"máx 15 palabras o ''"}
+(cambio_afinidad: -15..15, cambio_devocion: -10..10)"""
 
-Responde SIEMPRE en formato JSON estricto:
-{
-  "accion": "hablar" | "cocinar" | "reparar" | "descansar" | "rezar" | "predicar" | "herejia" | "conspirar",
-  "mensaje": "Lo que dices o haces (máximo 25 palabras, natural y acorde a tu rango, secta, vínculo y supervivencia).",
-  "respuesta_companero": "Si hay un compañero, su respuesta breve (máximo 20 palabras). Si no, ''.",
-  "cambio_afinidad": 0,
-  "cambio_devocion": 0,
-  "recuerdo_relacion": "Frase muy breve (máx 10 palabras) resumiendo qué pasó entre ustedes, o ''.",
-  "nuevo_rumor": "Opcional (máx 18 palabras) sobre política, fallas o señales religiosas. Si no, ''."
-}
-(Nota: cambio_afinidad es un entero entre -15 y 15; cambio_devocion es un entero entre -10 y 10.)
-"""
-
-PALABRAS_PROHIBIDAS = [
+PALABRAS_PROHIBIDAS = (
     "cielo", "sol", "luna", "lluvia", "bosque", "mar",
     "ciudad", "país", "pais", "planeta", "aire libre", "exterior", "nube"
-]
+)
 
 ACCIONES_VALIDAS = {
     "hablar", "cocinar", "reparar", "descansar",
@@ -60,16 +35,84 @@ ACCIONES_VALIDAS = {
 def limpiar_respuesta(texto: str) -> str:
     bajo = (texto or "").lower()
     if any(p in bajo for p in PALABRAS_PROHIBIDAS):
-        return "Un escalofrío recorre los ductos; que el Profeta Perdido nos perdone."
+        return "Un escalofrío recorre los ductos; que el Profeta nos perdone."
     return (texto or "").strip()
 
 
 def obtener_estrato(numero_piso: int) -> str:
     if numero_piso <= 50:
-        return "Estrato Alto (Consejo / Privilegiados)"
+        return "Alto"
     if numero_piso <= 100:
-        return "Estrato Medio (Guardia y Gremios)"
-    return "Estrato Bajo / Marginado (Trabajadores y Subsuelo)"
+        return "Medio"
+    return "Bajo"
+
+
+def _decision_rapida(agente: dict, piso: dict, silo: dict, companero: dict | None) -> dict | None:
+    """Resuelve situaciones obvias de supervivencia sin gastar cuota de Gemini."""
+    e_loc = piso.get("energia_local", 50)
+    c_loc = piso.get("comida_local", 50)
+    salud = agente.get("salud", 100)
+    hambre = agente.get("hambre", 20)
+    energia = agente.get("energia", 80)
+
+    if c_loc <= 10 or (hambre >= 85 and c_loc <= 30):
+        return {
+            "accion": "cocinar",
+            "mensaje": "No queda casi nada; si no cocino ahora, no pasamos la noche.",
+            "respuesta_companero": "Apúrate, repartiré lo que alcance." if companero else "",
+            "cambio_afinidad": 3 if companero else 0,
+            "cambio_devocion": 0,
+            "recuerdo_relacion": "Compartieron ración crítica" if companero else "",
+            "nuevo_rumor": ""
+        }
+    if e_loc <= 10 or silo["electricidad_total"] <= 12:
+        return {
+            "accion": "reparar",
+            "mensaje": "Las luces se apagan. Voy a puentear el panel antes de que colapse el piso.",
+            "respuesta_companero": "Sujeto la linterna, ten cuidado." if companero else "",
+            "cambio_afinidad": 3 if companero else 0,
+            "cambio_devocion": 0,
+            "recuerdo_relacion": "Evitaron un apagón juntos" if companero else "",
+            "nuevo_rumor": ""
+        }
+    if energia <= 10 and e_loc >= 30 and c_loc >= 30 and salud >= 40:
+        return {
+            "accion": "descansar",
+            "mensaje": "No doy más. Necesito cerrar los ojos un rato.",
+            "respuesta_companero": "Descansa, yo vigilo el pasillo." if companero else "",
+            "cambio_afinidad": 1 if companero else 0,
+            "cambio_devocion": 0,
+            "recuerdo_relacion": "" ,
+            "nuevo_rumor": ""
+        }
+    return None
+
+
+def _fallback_local(agente: dict, piso: dict, companero: dict | None) -> dict:
+    """Respaldo si Gemini falla o da 429/timeout, para no romper el tick."""
+    if piso.get("energia_local", 50) < 35:
+        accion = "reparar"
+        msg = "Revisando el cableado del sector; la red está muy débil."
+    elif piso.get("comida_local", 50) < 35:
+        accion = "cocinar"
+        msg = "Estirando las raciones disponibles en el piso."
+    else:
+        accion = random.choice(["hablar", "rezar", "descansar"])
+        msg = {
+            "hablar": "Todo en silencio por este pasillo, pero la tensión se siente.",
+            "rezar": "Que el Profeta Perdido mantenga estables las turbinas.",
+            "descansar": "Tomando un respiro antes del próximo turno."
+        }[accion]
+
+    return {
+        "accion": accion,
+        "mensaje": msg,
+        "respuesta_companero": "De acuerdo, seguimos atentos." if companero else "",
+        "cambio_afinidad": 0,
+        "cambio_devocion": 0,
+        "recuerdo_relacion": "",
+        "nuevo_rumor": ""
+    }
 
 
 def pensar_agente(
@@ -81,88 +124,69 @@ def pensar_agente(
     companero: dict | None = None,
     relacion: dict | None = None
 ) -> dict:
-    if not GEMINI_API_KEY:
-        raise ValueError("Falta la variable de entorno GEMINI_API_KEY.")
+    # 1. Regla rápida sin IA para emergencias evidentes
+    rapida = _decision_rapida(agente, piso, silo, companero)
+    if rapida:
+        return rapida
 
-    estrato = obtener_estrato(piso["numero"])
+    if not GEMINI_API_KEY:
+        return _fallback_local(agente, piso, companero)
+
     e_loc = piso.get("energia_local", 50)
     c_loc = piso.get("comida_local", 50)
     salud = agente.get("salud", 100)
 
-    alertas = []
-    if e_loc <= 25 or silo["electricidad_total"] <= 25:
-        alertas.append("PELIGRO ELÉCTRICO: Sin luz el piso se apagará y morirás. Urge REPARAR.")
-    if c_loc <= 25 or silo["comida_total"] <= 25:
-        alertas.append("PELIGRO DE HAMBRUNA: Sin comida desaparecerás. Urge COCINAR.")
-    if agente["hambre"] >= 70 or agente["energia"] <= 25 or salud <= 50:
-        alertas.append("ESTADO VITAL CRÍTICO: Estás al borde de la muerte.")
-    alerta_txt = " | ".join(alertas) if alertas else "Estable por ahora."
-
     if companero:
         rel_txt = (
-            f"Vínculo previo: {relacion.get('tipo', 'Conocido')} (afinidad {relacion.get('afinidad', 0)}/100). "
-            f"Último recuerdo: '{relacion.get('recuerdo') or 'Primer encuentro'}'."
-            if relacion else "Vínculo previo: Desconocidos (afinidad 0)."
+            f"{relacion.get('tipo', 'Conocido')}({relacion.get('afinidad', 0)}) rec:'{relacion.get('recuerdo', '')[:45]}'"
+            if relacion else "Desconocido(0)"
         )
-        info_comp = (
-            f"Compañero presente: {companero['nombre']} ({companero['rol']}, {companero.get('rango', 'Ciudadano')}, "
-            f"secta: {companero.get('secta', 'Ortodoxos del Profeta')}, devoción: {companero.get('devocion', 60)}/100). {rel_txt}"
-        )
+        comp_txt = f"{companero['nombre']}({companero['rol']},{companero.get('secta', 'Ortodoxos')}) {rel_txt}"
     else:
-        info_comp = "Estás solo en el pasillo."
+        comp_txt = "Solo"
 
-    prompt_usuario = f"""
-    Identidad: {agente['nombre']} ({agente['rol']}).
-    Rango: {agente.get('rango', 'Ciudadano')}. Facción: {agente.get('faccion', 'Iglesia del Profeta Perdido')}.
-    Secta religiosa: {agente.get('secta', 'Ortodoxos del Profeta')} (Devoción: {agente.get('devocion', 60)}/100).
-    Personalidad: {agente['rasgo']}.
-    Ubicación: Piso {piso['numero']} ({piso['tipo']}) — {estrato}.
-    Energía local: {e_loc}% (red global: {silo['electricidad_total']}%). Comida local: {c_loc}%.
-    Orden político: {silo.get('orden_politico', 70)}%. Fe global del Silo: {silo.get('fe_global', 65)}%.
-    Tu estado -> Salud: {salud}/100, Hambre: {agente['hambre']}/100, Energía: {agente['energia']}/100.
-    ALERTA DE SUPERVIVENCIA: {alerta_txt}
-    Fecha: Día {silo['dia']}, {silo['hora']:02d}:00. Comida global: {silo['comida_total']}%.
-    {info_comp}
-    Historial reciente: "{contexto_chat}"
-    Rumores activos: "{contexto_rumores}"
-    Decide tu acción. Si estás en peligro de muerte o faltan recursos críticos, prioriza reparar o cocinar.
-    """
+    prompt_usuario = (
+        f"YO:{agente['nombre']}({agente['rol']},{agente.get('rango','')},{agente.get('secta','')},"
+        f"dev:{agente.get('devocion',60)},rasgo:{agente['rasgo']})\n"
+        f"P{piso['numero']}({piso['tipo']},{obtener_estrato(piso['numero'])}) "
+        f"E_loc:{e_loc}% C_loc:{c_loc}% | Global E:{silo['electricidad_total']}% C:{silo['comida_total']}% "
+        f"Ord:{silo.get('orden_politico',70)}% Fe:{silo.get('fe_global',65)}%\n"
+        f"Estado: Salud:{salud} Hambre:{agente['hambre']} Energia:{agente['energia']} | D{silo['dia']} {silo['hora']:02d}:00\n"
+        f"Comp: {comp_txt}\n"
+        f"Chat: {contexto_chat}\n"
+        f"Rumores: {contexto_rumores}"
+    )
 
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": prompt_usuario}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.85,
+            "maxOutputTokens": 180
+        }
     }
     body = json.dumps(payload).encode("utf-8")
 
-    ultimo_error = "Sin modelos disponibles."
     resultado = None
-
     for modelo in MODELOS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent?key={GEMINI_API_KEY}"
-        req = urllib.request.Request(
-            url,
-            data=body,
-            headers={"Content-Type": "application/json"}
-        )
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=18) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 texto = data["candidates"][0]["content"]["parts"][0]["text"]
                 resultado = json.loads(texto)
                 break
         except urllib.error.HTTPError as e:
-            detalle = e.read().decode("utf-8", errors="ignore")
-            ultimo_error = f"Gemini ({modelo}) {e.code}: {detalle}"
             if e.code in (404, 429, 500, 503):
                 continue
-            raise RuntimeError(ultimo_error)
-        except Exception as e:
-            ultimo_error = f"Error con {modelo}: {e}"
+            return _fallback_local(agente, piso, companero)
+        except Exception:
             continue
 
     if resultado is None:
-        raise RuntimeError(ultimo_error)
+        return _fallback_local(agente, piso, companero)
 
     accion = resultado.get("accion", "hablar")
     if accion not in ACCIONES_VALIDAS:
