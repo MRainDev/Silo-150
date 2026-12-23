@@ -21,6 +21,7 @@ TOTAL_PISOS = 150
 # Caché ligero en memoria para /api/estado (15 segundos)
 _CACHE_ESTADO = {"data": None, "ts": 0.0}
 CACHE_TTL_SEG = 15.0
+_SCHEMA_MIGRADO = False
 
 NOMBRES = [
     "Juliette", "Bernard", "Robert", "Allison", "Holston", "Martha", "Lukas", "Shirley",
@@ -445,12 +446,11 @@ def registrar_accion_web(db, tipo: str, descripcion: str, dia: int, hora: int):
     )
 
 
-def init_db():
-    db = DB()
-    if os.path.exists("schema.sql"):
-        with open("schema.sql", "r", encoding="utf-8") as f:
-            for sql in (s.strip() for s in f.read().split(";") if s.strip()):
-                db.execute(sql)
+def asegurar_esquema(db, forzar: bool = False):
+    """Asegura tablas y columnas nuevas incluso si Turso aún no ejecutó /admin/init."""
+    global _SCHEMA_MIGRADO
+    if _SCHEMA_MIGRADO and not forzar:
+        return
 
     db.execute("""
         CREATE TABLE IF NOT EXISTS relaciones (
@@ -461,6 +461,35 @@ def init_db():
             recuerdo TEXT DEFAULT '',
             actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (agente_a, agente_b)
+        )
+    """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS reliquias (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT NOT NULL,
+            descripcion TEXT NOT NULL,
+            piso_actual INTEGER NOT NULL,
+            portador_id INTEGER,
+            portador_nombre TEXT DEFAULT 'Sin portador',
+            nivel_peligro INTEGER DEFAULT 1,
+            estado TEXT DEFAULT 'oculta',
+            hallada_dia INTEGER DEFAULT 1,
+            hallada_hora INTEGER DEFAULT 8,
+            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS limpiezas (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            agente_nombre TEXT NOT NULL,
+            piso_origen INTEGER NOT NULL,
+            rango TEXT DEFAULT '',
+            motivo TEXT NOT NULL,
+            limpio_sensor INTEGER DEFAULT 1,
+            ultimas_palabras TEXT DEFAULT '',
+            dia INTEGER NOT NULL,
+            hora INTEGER NOT NULL,
+            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
@@ -492,35 +521,17 @@ def init_db():
         except Exception:
             pass
 
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS reliquias (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nombre TEXT NOT NULL,
-            descripcion TEXT NOT NULL,
-            piso_actual INTEGER NOT NULL,
-            portador_id INTEGER,
-            portador_nombre TEXT DEFAULT 'Sin portador',
-            nivel_peligro INTEGER DEFAULT 1,
-            estado TEXT DEFAULT 'oculta',
-            hallada_dia INTEGER DEFAULT 1,
-            hallada_hora INTEGER DEFAULT 8,
-            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS limpiezas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            agente_nombre TEXT NOT NULL,
-            piso_origen INTEGER NOT NULL,
-            rango TEXT DEFAULT '',
-            motivo TEXT NOT NULL,
-            limpio_sensor INTEGER DEFAULT 1,
-            ultimas_palabras TEXT DEFAULT '',
-            dia INTEGER NOT NULL,
-            hora INTEGER NOT NULL,
-            creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    _SCHEMA_MIGRADO = True
+
+
+def init_db():
+    db = DB()
+    if os.path.exists("schema.sql"):
+        with open("schema.sql", "r", encoding="utf-8") as f:
+            for sql in (s.strip() for s in f.read().split(";") if s.strip()):
+                db.execute(sql)
+
+    asegurar_esquema(db, forzar=True)
 
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     elec_global = silo["electricidad_total"] if silo else 100
@@ -536,19 +547,21 @@ def init_db():
             )
     else:
         db.execute("""
-            UPDATE pisos SET estrato = CASE
-                WHEN numero <= 35 THEN 'Los Altos'
-                WHEN numero <= 100 THEN 'Los Medios'
-                ELSE 'La Profundidad'
-            END
+            UPDATE pisos SET
+                estrato = CASE
+                    WHEN numero <= 35 THEN 'Los Altos'
+                    WHEN numero <= 100 THEN 'Los Medios'
+                    ELSE 'La Profundidad'
+                END,
+                tipo = CASE
+                    WHEN numero = 1 THEN 'Cafeteria'
+                    WHEN numero IN (2, 5) THEN 'Alcaldia'
+                    WHEN numero IN (3, 4) THEN 'Judicial'
+                    WHEN numero IN (6, 45) THEN 'Sheriff'
+                    WHEN numero IN (20, 90) THEN 'Clinica'
+                    ELSE tipo
+                END
         """)
-        for row_p in db.query_all("SELECT numero, tipo, sector FROM pisos"):
-            if not row_p.get("sector"):
-                nuevo_tipo = tipo_de_piso(row_p["numero"]) if row_p["numero"] in (1, 2, 3, 4, 5, 6, 20, 45, 90) else row_p["tipo"]
-                db.execute(
-                    "UPDATE pisos SET tipo = ?, sector = ? WHERE numero = ?",
-                    (nuevo_tipo, sector_de_piso(row_p["numero"], nuevo_tipo), row_p["numero"])
-                )
 
     total_agentes = db.query_one("SELECT COUNT(*) AS total FROM agentes")["total"]
     if total_agentes == 0:
@@ -653,23 +666,40 @@ def api_estado():
         return jsonify(_CACHE_ESTADO["data"])
 
     db = DB()
-    silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
-    pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
-    for p in pisos:
-        p["sector"] = p.get("sector") or sector_de_piso(p["numero"], p.get("tipo", ""))
-    ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 18")
-    rumores = db.query_all("SELECT * FROM rumores ORDER BY id DESC LIMIT 15")
-    reliquias = db.query_all("SELECT * FROM reliquias ORDER BY id DESC LIMIT 20")
-    limpiezas = db.query_all("SELECT * FROM limpiezas ORDER BY id DESC LIMIT 15")
-    sospechosos = db.query_all(
-        """SELECT id, nombre, piso_actual, rol, rango, COALESCE(sospecha, 0) AS sospecha, COALESCE(sindrome, 0) AS sindrome
-           FROM agentes WHERE COALESCE(vivo, 1) = 1 AND COALESCE(sospecha, 0) > 0
-           ORDER BY COALESCE(sospecha, 0) DESC LIMIT 6"""
-    )
-    conteo_rows = db.query_all(
-        "SELECT piso_actual, COUNT(*) AS total FROM agentes WHERE COALESCE(vivo, 1) = 1 GROUP BY piso_actual"
-    )
-    agentes_por_piso = {r["piso_actual"]: r["total"] for r in conteo_rows}
+    try:
+        asegurar_esquema(db)
+        silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
+        pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
+        for p in pisos:
+            if p["numero"] in (1, 2, 3, 4, 5, 6, 20, 45, 90):
+                p["tipo"] = tipo_de_piso(p["numero"])
+            p["sector"] = p.get("sector") or sector_de_piso(p["numero"], p.get("tipo", ""))
+        ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 18")
+        rumores = db.query_all("SELECT * FROM rumores ORDER BY id DESC LIMIT 15")
+        try:
+            reliquias = db.query_all("SELECT * FROM reliquias ORDER BY id DESC LIMIT 20")
+        except Exception:
+            reliquias = []
+        try:
+            limpiezas = db.query_all("SELECT * FROM limpiezas ORDER BY id DESC LIMIT 15")
+        except Exception:
+            limpiezas = []
+        try:
+            sospechosos = db.query_all(
+                """SELECT id, nombre, piso_actual, rol, rango, COALESCE(sospecha, 0) AS sospecha, COALESCE(sindrome, 0) AS sindrome
+                   FROM agentes WHERE COALESCE(vivo, 1) = 1 AND COALESCE(sospecha, 0) > 0
+                   ORDER BY COALESCE(sospecha, 0) DESC LIMIT 6"""
+            )
+        except Exception:
+            sospechosos = []
+        conteo_rows = db.query_all(
+            "SELECT piso_actual, COUNT(*) AS total FROM agentes WHERE COALESCE(vivo, 1) = 1 GROUP BY piso_actual"
+        )
+        agentes_por_piso = {r["piso_actual"]: r["total"] for r in conteo_rows}
+        db.commit()
+    except Exception as e:
+        db.close()
+        return jsonify({"ok": False, "error": f"Error leyendo estado del Silo: {e}"}), 500
     db.close()
 
     payload = {
@@ -691,29 +721,39 @@ def api_estado():
 @app.route("/api/piso/<int:numero>")
 def api_piso(numero):
     db = DB()
-    piso = db.query_one("SELECT * FROM pisos WHERE numero = ?", (numero,))
-    if not piso:
+    try:
+        asegurar_esquema(db)
+        piso = db.query_one("SELECT * FROM pisos WHERE numero = ?", (numero,))
+        if not piso:
+            db.close()
+            return jsonify({"error": "Piso no encontrado"}), 404
+        if piso["numero"] in (1, 2, 3, 4, 5, 6, 20, 45, 90):
+            piso["tipo"] = tipo_de_piso(piso["numero"])
+        piso["sector"] = piso.get("sector") or sector_de_piso(piso["numero"], piso.get("tipo", ""))
+
+        agentes = db.query_all(
+            "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1", (numero,)
+        )
+        mensajes = db.query_all(
+            "SELECT * FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 30", (numero,)
+        )
+        try:
+            reliquias = db.query_all(
+                "SELECT * FROM reliquias WHERE piso_actual = ? ORDER BY id DESC", (numero,)
+            )
+        except Exception:
+            reliquias = []
+
+        relaciones = []
+        if len(agentes) >= 2:
+            for i in range(len(agentes)):
+                for j in range(i + 1, len(agentes)):
+                    rel = obtener_relacion(db, agentes[i]["id"], agentes[j]["id"])
+                    if rel["afinidad"] != 0 or rel["recuerdo"]:
+                        relaciones.append({"a": agentes[i]["nombre"], "b": agentes[j]["nombre"], **rel})
+    except Exception as e:
         db.close()
-        return jsonify({"error": "Piso no encontrado"}), 404
-    piso["sector"] = piso.get("sector") or sector_de_piso(piso["numero"], piso.get("tipo", ""))
-
-    agentes = db.query_all(
-        "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1", (numero,)
-    )
-    mensajes = db.query_all(
-        "SELECT * FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 30", (numero,)
-    )
-    reliquias = db.query_all(
-        "SELECT * FROM reliquias WHERE piso_actual = ? ORDER BY id DESC", (numero,)
-    )
-
-    relaciones = []
-    if len(agentes) >= 2:
-        for i in range(len(agentes)):
-            for j in range(i + 1, len(agentes)):
-                rel = obtener_relacion(db, agentes[i]["id"], agentes[j]["id"])
-                if rel["afinidad"] != 0 or rel["recuerdo"]:
-                    relaciones.append({"a": agentes[i]["nombre"], "b": agentes[j]["nombre"], **rel})
+        return jsonify({"error": f"Error leyendo piso {numero}: {e}"}), 500
 
     db.close()
     return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes, "relaciones": relaciones, "reliquias": reliquias})
@@ -771,6 +811,7 @@ def ejecutar_evento_fisico():
         piso_num = 148
 
     db = DB()
+    asegurar_esquema(db)
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
     dia, hora = silo["dia"], silo["hora"]
     hora_abs = dia * 24 + hora
@@ -927,6 +968,7 @@ def tick():
         return jsonify({"ok": False, "error": "No autorizado"}), 401
 
     db = DB()
+    asegurar_esquema(db)
     silo = db.query_one("SELECT * FROM estado_silo WHERE id = 1")
 
     nueva_hora = silo["hora"] + 1

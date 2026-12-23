@@ -1411,8 +1411,24 @@
     }
 
     async function cargarEstado() {
-      const res = await fetch('/api/estado');
-      const data = await res.json();
+      let data;
+      try {
+        const res = await fetch('/api/estado');
+        data = await res.json();
+        if (!res.ok || !data || !data.silo || !Array.isArray(data.pisos)) {
+          throw new Error((data && data.error) || `HTTP ${res.status}`);
+        }
+      } catch (err) {
+        mostrarToast('Error cargando Silo: ' + err.message);
+        if (!shaftConstruido) {
+          document.getElementById('shaft').innerHTML =
+            `<div style="padding:24px; text-align:center; color:#f07b6f; font-size:11px; border:1px solid #c9483b; background:#1a0f0e;">
+              No se pudo conectar con /api/estado (${escapeHtml(err.message)}).<br/>
+              Ejecuta <strong>/admin/init</strong> para migrar la base de datos.
+            </div>`;
+        }
+        return;
+      }
       const s = data.silo;
       sensorActual = s.sensor_claridad ?? 72;
 
@@ -1535,7 +1551,11 @@
       if (slab) slab.classList.add('active');
 
       const res = await fetch(`/api/piso/${num}`);
-      if (!res.ok) return;
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        document.getElementById('pisoInfo').innerHTML = `<div style="color:#f07b6f; font-size:10.5px;">Error cargando Nivel ${num}: ${escapeHtml(err.error || 'HTTP ' + res.status)}</div>`;
+        return;
+      }
       const data = await res.json();
       const est = infoEstrato(data.piso.numero);
       const ultMap = {};
