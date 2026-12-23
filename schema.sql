@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS estado_silo (
     dia INTEGER DEFAULT 1,
     hora INTEGER DEFAULT 8,
     electricidad_total INTEGER DEFAULT 100,
-    comida_total INTEGER DEFAULT 100
+    comida_total INTEGER DEFAULT 100,
+    orden_politico INTEGER DEFAULT 70
 );
 
 CREATE TABLE IF NOT EXISTS pisos (
@@ -11,13 +12,16 @@ CREATE TABLE IF NOT EXISTS pisos (
     tipo TEXT NOT NULL,
     estado TEXT DEFAULT 'normal',
     energia_local INTEGER DEFAULT 100,
-    comida_local INTEGER DEFAULT 100
+    comida_local INTEGER DEFAULT 100,
+    estrato TEXT DEFAULT 'Medio'
 );
 
 CREATE TABLE IF NOT EXISTS agentes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre TEXT NOT NULL,
     rol TEXT NOT NULL,
+    rango TEXT DEFAULT 'Ciudadano',
+    faccion TEXT DEFAULT 'Devotos del Profeta',
     piso_actual INTEGER NOT NULL,
     hambre INTEGER DEFAULT 20,
     energia INTEGER DEFAULT 80,
@@ -47,6 +51,15 @@ CREATE TABLE IF NOT EXISTS rumores (
     visible_desde_hora INTEGER DEFAULT 0,
     tipo_efecto TEXT DEFAULT 'tension',
     efecto_aplicado INTEGER DEFAULT 0,
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS acciones_web (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tipo TEXT NOT NULL,
+    descripcion TEXT NOT NULL,
+    dia INTEGER NOT NULL,
+    hora INTEGER NOT NULL,
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

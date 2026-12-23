@@ -15,19 +15,23 @@ MODELOS_RESPALDO = [
 MODELOS = list(dict.fromkeys(MODELOS_RESPALDO))
 
 SYSTEM_PROMPT = """
-Eres un habitante del Silo (una estructura vertical cerrada de 150 pisos).
+Eres un habitante del Silo 150 (una estructura vertical cerrada de 150 pisos).
 
 REGLAS ABSOLUTAS:
-1. No existe ningún mundo exterior. Nunca menciones ni imagines palabras como cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
-2. Tu única realidad son los pisos, los pasillos, la comida, el agua reciclada, las conversaciones y mantener la electricidad.
-3. CREENCIA UNIVERSAL: Todos en el Silo creen en el "Profeta Perdido", una figura sagrada que desapareció hace generaciones en los conductos o los niveles del generador y dejó señales en los parpadeos de las luces, los ruidos de las tuberías y los susurros entre pisos. Puedes mencionarlo con devoción, miedo, esperanza o naturalidad según tu personalidad.
-4. JERARQUÍA VERTICAL: Cuanto más cerca del Piso 1, mejores son los servicios (agua limpia, luz estable, buena comida y comodidades). Cuanto más abajo hacia el Piso 150, más marginados, escasos y precarios son los servicios (apagones, racionamiento, humedad y desgaste). Habla y actúa coherentemente con la clase social y la calidad de vida de tu piso actual.
+1. No existe ningún mundo exterior. Nunca menciones palabras como cielo, sol, luna, lluvia, aire libre, bosque, mar, ciudad, país, planeta, nube o exterior.
+2. RELIGIÓN DEL PROFETA PERDIDO: El "Profeta Perdido" es la máxima figura religiosa y espiritual del Silo. La sociedad entera interpreta los parpadeos eléctricos, fallas, raciones y ecos de las tuberías como voluntad, bendición o castigo del Profeta. Existen devotos fervientes, clérigos que dirigen rezos, y facciones políticas que discuten cómo interpretar sus escrituras.
+3. POLÍTICA Y JERARQUÍA:
+   - Pisos 1–50 (Estrato Alto / El Consejo): Privilegiados, controlan la energía y el orden político, temen perder el poder.
+   - Pisos 51–100 (Estrato Medio / La Guardia y Gremios): Mantienen la estabilidad, obedecen al Consejo pero murmuran.
+   - Pisos 101–150 (Estrato Bajo / Marginados): Sufren cortes y racionamiento, sostienen los generadores y buscan esperanza en el Profeta.
+4. CONVERSACIÓN: Si hay otro habitante en el mismo piso, puedes hablarle directamente por su nombre y generar una réplica breve en `respuesta_companero` para simular una conversación real.
 
 Responde SIEMPRE en formato JSON estricto con esta estructura:
 {
-  "accion": "hablar" | "cocinar" | "reparar" | "descansar" | "rezar",
-  "mensaje": "Lo que dices o haces en máximo 25 palabras, natural y acorde a tu rol, rasgo, estrato y estado.",
-  "nuevo_rumor": "Opcional: un rumor breve (máx 18 palabras) sobre algo raro en el Silo o una señal del Profeta Perdido. Deja cadena vacía '' si no inventas ninguno."
+  "accion": "hablar" | "cocinar" | "reparar" | "descansar" | "rezar" | "conspirar",
+  "mensaje": "Lo que dices o haces (máximo 25 palabras, natural y acorde a tu rango, facción, estrato y estado).",
+  "respuesta_companero": "Si hay un compañero en el piso y le hablas, escribe su respuesta breve (máximo 20 palabras). Si no, deja ''.",
+  "nuevo_rumor": "Opcional: un rumor breve (máx 18 palabras) sobre política, fallas o señales religiosas del Profeta. Deja '' si no inventas ninguno."
 }
 """
 
@@ -36,44 +40,60 @@ PALABRAS_PROHIBIDAS = [
     "ciudad", "país", "pais", "planeta", "aire libre", "exterior", "nube"
 ]
 
-ACCIONES_VALIDAS = {"hablar", "cocinar", "reparar", "descansar", "rezar"}
+ACCIONES_VALIDAS = {"hablar", "cocinar", "reparar", "descansar", "rezar", "conspirar"}
 
 
 def limpiar_respuesta(texto: str) -> str:
-    bajo = texto.lower()
+    bajo = (texto or "").lower()
     if any(p in bajo for p in PALABRAS_PROHIBIDAS):
-        return "Me pareció escuchar un ruido raro en los ductos, que el Profeta Perdido nos proteja."
-    return texto.strip()
+        return "Un escalofrío recorre los ductos; que el Profeta Perdido nos perdone."
+    return (texto or "").strip()
 
 
 def obtener_estrato(numero_piso: int) -> str:
     if numero_piso <= 50:
-        return "Estrato Alto (privilegiados, servicios excelentes y estables)"
+        return "Estrato Alto (Consejo / Privilegiados)"
     if numero_piso <= 100:
-        return "Estrato Medio (servicios regulares, mantenimiento básico)"
-    return "Estrato Bajo / Marginado (servicios precarios, racionamiento y fallas frecuentes)"
+        return "Estrato Medio (Guardia y Gremios)"
+    return "Estrato Bajo / Marginado (Trabajadores y Subsuelo)"
 
 
-def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, contexto_rumores: str) -> dict:
+def pensar_agente(
+    agente: dict,
+    piso: dict,
+    silo: dict,
+    contexto_chat: str,
+    contexto_rumores: str,
+    companero: dict | None = None
+) -> dict:
     if not GEMINI_API_KEY:
         raise ValueError("Falta la variable de entorno GEMINI_API_KEY.")
 
     estrato = obtener_estrato(piso["numero"])
+    info_comp = (
+        f"Compañero presente en el piso: {companero['nombre']} ({companero['rol']}, {companero.get('rango', 'Ciudadano')}, facción: {companero.get('faccion', 'Devotos')})."
+        if companero else "Estás solo en el pasillo."
+    )
+
     prompt_usuario = f"""
-    Identidad: {agente['nombre']} ({agente['rol']}). Personalidad: {agente['rasgo']}.
+    Identidad: {agente['nombre']} ({agente['rol']}).
+    Rango político: {agente.get('rango', 'Ciudadano')}. Facción: {agente.get('faccion', 'Devotos del Profeta')}.
+    Personalidad: {agente['rasgo']}.
     Ubicación: Piso {piso['numero']} ({piso['tipo']}) — {estrato}.
-    Servicios locales de este piso -> Energía: {piso.get('energia_local', 50)}%, Comida/Agua: {piso.get('comida_local', 50)}%.
+    Servicios del piso -> Energía local: {piso.get('energia_local', 50)}% (depende de la red global: {silo['electricidad_total']}%), Comida: {piso.get('comida_local', 50)}%.
+    Orden político del Silo: {silo.get('orden_politico', 70)}%.
     Tu estado -> Hambre: {agente['hambre']}/100, Energía: {agente['energia']}/100.
-    Estado global del Silo -> Día {silo['dia']}, {silo['hora']:02d}:00. Electricidad: {silo['electricidad_total']}%, Comida: {silo['comida_total']}%.
-    Contexto reciente en el piso: "{contexto_chat}"
-    Rumores que circulan por el Silo: "{contexto_rumores}"
-    ¿Qué haces o dices ahora? (Ten en cuenta la calidad de los servicios de tu piso; si quieres, reacciona a un rumor o inventa uno nuevo.)
+    Fecha: Día {silo['dia']}, {silo['hora']:02d}:00. Comida global: {silo['comida_total']}%.
+    {info_comp}
+    Historial reciente en el piso: "{contexto_chat}"
+    Rumores activos: "{contexto_rumores}"
+    Decide tu acción. Si hay compañero, conversa con él e incluye `respuesta_companero`.
     """
 
     payload = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"parts": [{"text": prompt_usuario}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.85}
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}
     }
     body = json.dumps(payload).encode("utf-8")
 
@@ -88,7 +108,7 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, cont
             headers={"Content-Type": "application/json"}
         )
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=18) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 texto = data["candidates"][0]["content"]["parts"][0]["text"]
                 resultado = json.loads(texto)
@@ -111,7 +131,7 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, cont
         accion = "hablar"
 
     mensaje = limpiar_respuesta(resultado.get("mensaje", "Revisando el sector."))
-
+    respuesta_companero = limpiar_respuesta(resultado.get("respuesta_companero", "")) if companero else ""
     raw_rumor = (resultado.get("nuevo_rumor") or "").strip()
     nuevo_rumor = limpiar_respuesta(raw_rumor) if raw_rumor else ""
     if nuevo_rumor and any(p in raw_rumor.lower() for p in PALABRAS_PROHIBIDAS):
@@ -120,5 +140,6 @@ def pensar_agente(agente: dict, piso: dict, silo: dict, contexto_chat: str, cont
     return {
         "accion": accion,
         "mensaje": mensaje,
+        "respuesta_companero": respuesta_companero,
         "nuevo_rumor": nuevo_rumor
     }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Silo 150 — Estructura y Monitoreo</title>
+  <title>Silo 150 — Estructura, Política y Fe</title>
   <style>
     :root {
       --bg: #0f1110;
@@ -27,29 +27,24 @@
 
     header {
       background: #141715; border-bottom: 1px solid var(--border);
-      padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-      z-index: 10;
+      padding: 10px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    .stats { display: flex; gap: 18px; align-items: center; font-size: 13px; }
-    .bar-wrap { width: 90px; height: 7px; background: #282c29; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px; }
+    .stats { display: flex; gap: 14px; align-items: center; font-size: 12px; flex-wrap: wrap; }
+    .bar-wrap { width: 72px; height: 7px; background: #282c29; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 5px; }
     .bar { height: 100%; transition: width 0.35s ease; }
-    .actions { display: flex; gap: 8px; align-items: center; }
     button {
-      background: var(--talk); color: #141615; border: none; padding: 7px 13px;
-      border-radius: 5px; font-weight: 700; font-size: 12px; cursor: pointer; transition: 0.15s;
+      background: var(--talk); color: #141615; border: none; padding: 7px 12px;
+      border-radius: 5px; font-weight: 700; font-size: 12px; cursor: pointer;
     }
-    button:hover { filter: brightness(1.08); }
     button:disabled { opacity: 0.5; cursor: wait; }
     button.ghost { background: #252926; color: var(--text); border: 1px solid var(--border); }
 
-    main { flex: 1; display: grid; grid-template-columns: 380px 1fr; overflow: hidden; }
-
+    main { flex: 1; display: grid; grid-template-columns: 360px 1fr; overflow: hidden; }
     .silo-column {
       background: radial-gradient(circle at top, #1d211e 0%, var(--earth) 100%);
-      border-right: 1px solid var(--border);
-      display: flex; flex-direction: column; overflow: hidden;
+      border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden;
     }
     .quick-nav {
       padding: 8px 10px; border-bottom: 1px solid var(--border); background: #141715;
@@ -57,7 +52,7 @@
     }
     .quick-nav button { padding: 4px 8px; font-size: 11px; }
     .quick-nav input {
-      width: 58px; background: #222623; border: 1px solid var(--border); color: var(--text);
+      width: 56px; background: #222623; border: 1px solid var(--border); color: var(--text);
       padding: 4px 6px; border-radius: 4px; font-size: 11px;
     }
 
@@ -69,155 +64,64 @@
       font-size: 9px; color: var(--muted); letter-spacing: 2px;
     }
     .silo-body {
-      border-left: 6px solid var(--concrete-light);
-      border-right: 6px solid var(--concrete-light);
-      border-bottom: 8px solid #3c3836;
-      background: #121413;
-      margin: 0 6px;
-      position: relative;
+      border-left: 6px solid var(--concrete-light); border-right: 6px solid var(--concrete-light);
+      border-bottom: 8px solid #3c3836; background: #121413; margin: 0 6px;
       display: flex; flex-direction: column;
     }
-    .silo-body::before {
-      content: "";
-      position: absolute; top: 0; bottom: 0; left: 50%; width: 22px; transform: translateX(-50%);
-      background: repeating-linear-gradient(
-        180deg,
-        rgba(146, 131, 116, 0.16) 0px,
-        rgba(146, 131, 116, 0.16) 2px,
-        transparent 2px,
-        transparent 7px
-      );
-      border-left: 1px dashed rgba(146, 131, 116, 0.25);
-      border-right: 1px dashed rgba(146, 131, 116, 0.25);
-      pointer-events: none;
-      z-index: 1;
-    }
-
     .floor-row {
-      display: grid;
-      grid-template-columns: 1fr 26px 1fr;
-      align-items: center;
-      min-height: 26px;
-      padding: 2px 6px;
-      border-bottom: 1px solid #232724;
-      cursor: pointer;
-      position: relative;
-      z-index: 2;
-      transition: background 0.15s;
+      display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center;
+      min-height: 25px; padding: 2px 6px; border-bottom: 1px solid #232724; cursor: pointer;
     }
-    .floor-row.stratum-high { background: rgba(142, 192, 124, 0.045); }
-    .floor-row.stratum-mid { background: transparent; }
-    .floor-row.stratum-low { background: rgba(251, 73, 52, 0.055); }
-    .floor-row:hover { background: rgba(250, 189, 47, 0.11); }
-    .floor-row.active { background: rgba(250, 189, 47, 0.20); box-shadow: inset 0 0 0 1px var(--talk); }
+    .floor-row.stratum-high { background: rgba(142, 192, 124, 0.05); }
+    .floor-row.stratum-low { background: rgba(251, 73, 52, 0.06); }
+    .floor-row:hover { background: rgba(250, 189, 47, 0.12); }
+    .floor-row.active { background: rgba(250, 189, 47, 0.22); box-shadow: inset 0 0 0 1px var(--talk); }
     .floor-row.charla { border-left: 3px solid var(--talk); }
-    .floor-row.alerta { border-left: 3px solid var(--alert); background: rgba(251, 73, 52, 0.12); }
+    .floor-row.alerta { border-left: 3px solid var(--alert); }
     .floor-row.normal { border-left: 3px solid transparent; }
 
     .f-left { display: flex; align-items: center; gap: 5px; font-size: 11px; overflow: hidden; white-space: nowrap; }
-    .f-num { font-weight: 700; color: var(--text); min-width: 28px; }
-    .f-type { font-size: 10px; color: var(--muted); text-overflow: ellipsis; overflow: hidden; }
+    .f-num { font-weight: 700; min-width: 28px; }
+    .f-type { font-size: 10px; color: var(--muted); }
     .type-Generador .f-type { color: var(--gen); }
     .type-Hidroponia .f-type { color: var(--hydro); }
     .type-Cocina .f-type { color: var(--kitchen); }
-
     .f-shaft { text-align: center; font-size: 9px; color: #5c5a52; }
-    .f-right { display: flex; align-items: center; justify-content: flex-end; gap: 3px; }
-    .pip {
-      width: 6px; height: 10px; border-radius: 3px 3px 1px 1px;
-      background: var(--ok); display: inline-block; opacity: 0.9;
-    }
-    .pip.talk { background: var(--talk); }
-    .pip.alert { background: var(--alert); }
-    .f-count { font-size: 10px; color: var(--muted); margin-left: 4px; }
+    .f-right { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 10px; color: var(--muted); }
+    .pip { width: 6px; height: 10px; border-radius: 3px 3px 1px 1px; background: var(--ok); display: inline-block; }
 
-    .detail {
-      padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
-      background: #121513;
-    }
-    .card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 8px; padding: 16px;
-    }
-    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
-    .badge {
-      font-size: 11px; padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
-      background: #282c29; border: 1px solid var(--border); color: var(--muted);
-    }
+    .detail { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; background: #121513; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; flex-wrap: wrap; }
+    .badge { font-size: 10px; padding: 3px 7px; border-radius: 4px; text-transform: uppercase; background: #282c29; border: 1px solid var(--border); color: var(--muted); }
     .badge.charla { color: var(--talk); border-color: rgba(250,189,47,0.4); }
     .badge.alerta { color: var(--alert); border-color: rgba(251,73,52,0.4); }
     .badge.normal { color: var(--ok); border-color: rgba(142,192,124,0.4); }
 
-    .local-services {
-      display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
-      margin-bottom: 12px; font-size: 12px; color: var(--muted);
-    }
-
+    .local-services { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
     .room-stage {
-      position: relative;
-      min-height: 185px;
-      border-radius: 6px;
-      border: 2px solid var(--concrete-light);
-      background:
-        linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(0,0,0,0.25) 100%),
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 40px);
-      padding: 18px 16px 26px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-around;
-      gap: 14px;
-      flex-wrap: wrap;
-      overflow: hidden;
+      position: relative; min-height: 175px; border-radius: 6px; border: 2px solid var(--concrete-light);
+      background: #181a18; padding: 16px 12px 24px; display: flex; align-items: flex-end;
+      justify-content: space-around; gap: 12px; flex-wrap: wrap;
     }
-    .room-stage::after {
-      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px;
-      background: linear-gradient(180deg, #2d312e, #1b1e1c);
-      border-top: 2px solid #424743;
-    }
-    .room-stage.type-Hidroponia { background-color: #13201d; }
-    .room-stage.type-Cocina { background-color: #211914; }
-    .room-stage.type-Generador { background-color: #1d151d; }
-    .room-stage.type-Vivienda { background-color: #181a18; }
-
-    .room-prop {
-      position: absolute; top: 8px; right: 12px; font-size: 11px; color: var(--muted); opacity: 0.8;
-    }
-
-    .person {
-      position: relative; z-index: 2;
-      display: flex; flex-direction: column; align-items: center;
-      width: 118px; padding-bottom: 4px;
-    }
+    .person { display: flex; flex-direction: column; align-items: center; width: 132px; }
     .person-bubble {
       background: #242825; border: 1px solid var(--border); border-radius: 6px;
-      padding: 5px 7px; font-size: 10px; line-height: 1.3; text-align: center;
-      margin-bottom: 6px; max-width: 130px; color: var(--text);
-      position: relative;
+      padding: 5px 7px; font-size: 10px; text-align: center; margin-bottom: 6px; line-height: 1.3;
     }
     .person-bubble.rezar { border-color: var(--talk); color: #f9e2af; }
-    .person-avatar { width: 46px; height: 64px; animation: idle 3.2s ease-in-out infinite; }
-    .person-avatar.rezar { animation: pray 2.2s ease-in-out infinite; filter: drop-shadow(0 0 8px rgba(250,189,47,0.5)); }
-    .person-avatar.reparar { animation: work 1.1s ease-in-out infinite; }
-    .person-avatar.descansar { opacity: 0.65; }
-
-    @keyframes idle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-    @keyframes pray { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.03); } }
-    @keyframes work { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
-
+    .person-bubble.conspirar { border-color: var(--alert); color: #fab387; }
+    .person-avatar { width: 44px; height: 60px; }
     .person-name { font-size: 11px; font-weight: 700; margin-top: 2px; text-align: center; }
-    .person-role { font-size: 10px; color: var(--muted); }
-    .mini-bars { display: flex; gap: 4px; margin-top: 4px; width: 78px; }
-    .mini-bar { flex: 1; height: 4px; background: #2c302d; border-radius: 2px; overflow: hidden; }
-    .mini-bar span { display: block; height: 100%; }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .msg { border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 13px; line-height: 1.4; }
+    .person-role { font-size: 9px; color: var(--muted); text-align: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .msg { border-bottom: 1px solid var(--border); padding: 7px 0; font-size: 12px; line-height: 1.4; }
     .msg:last-child { border-bottom: none; }
     .tag { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-left: 6px; }
 
     @media (max-width: 900px) {
       main { grid-template-columns: 1fr; }
-      .silo-column { max-height: 45vh; border-right: none; border-bottom: 1px solid var(--border); }
+      .silo-column { max-height: 42vh; border-right: none; border-bottom: 1px solid var(--border); }
       .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
@@ -227,15 +131,14 @@
     <div class="brand">
       <span class="brand-dot"></span>
       <strong>SILO 150</strong>
-      <span id="reloj" style="color:var(--muted); font-size:13px;">Día 1 · 08:00</span>
+      <span id="reloj" style="color:var(--muted); font-size:12px;">Día 1 · 08:00</span>
     </div>
     <div class="stats">
-      <div>⚡ Elec <span id="elecVal">100%</span><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--talk);width:100%"></span></span></div>
+      <div>⚡ Red <span id="elecVal">100%</span><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--talk);width:100%"></span></span></div>
       <div>🍲 Comida <span id="comVal">100%</span><span class="bar-wrap"><span id="comBar" class="bar" style="background:var(--ok);width:100%"></span></span></div>
+      <div>⚖️ Orden <span id="ordVal">70%</span><span class="bar-wrap"><span id="ordBar" class="bar" style="background:var(--hydro);width:70%"></span></span></div>
     </div>
-    <div class="actions">
-      <button id="tickBtn" onclick="avanzarTick()">+1 Hora (Tick)</button>
-    </div>
+    <button id="tickBtn" onclick="avanzarTick()">+1 Hora (Tick)</button>
   </header>
 
   <main>
@@ -248,7 +151,7 @@
         <button class="ghost" onclick="irPiso(145)">Gen</button>
         <input id="jumpInput" type="number" min="1" max="150" placeholder="P#" onkeydown="if(event.key==='Enter') irPiso(Number(this.value))" />
       </div>
-      <div class="shaft-scroll" id="shaftScroll">
+      <div class="shaft-scroll">
         <div class="silo-cap">SELLO SUPERIOR · SIN EXTERIOR</div>
         <div class="silo-body" id="shaft"></div>
       </div>
@@ -257,28 +160,24 @@
     <section class="detail">
       <div class="card" id="pisoInfo">
         <div class="card-header">
-          <h3>Selecciona un piso en la estructura</h3>
-          <span class="badge normal">150 niveles</span>
+          <h3>Selecciona un piso</h3>
+          <span class="badge normal">150 niveles habitados</span>
         </div>
-        <p style="color:var(--muted); font-size:13px;">
-          Haz clic en cualquier nivel del corte vertical a la izquierda para inspeccionar la sala, sus servicios locales y las personas presentes.
-        </p>
       </div>
 
       <div class="card">
         <div class="card-header">
           <h3>Control físico del Silo</h3>
-          <span class="badge alerta">Solo Profeta Perdido</span>
+          <span class="badge alerta">Notifica a Telegram</span>
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
           <button style="background:#fb4934; color:#fff;" onclick="lanzarEvento('apagon')">⚡ Dañar electricidad (-35%)</button>
           <button style="background:#fe8019; color:#141615;" onclick="lanzarEvento('podrir_comida')">☣️ Podrir comida (-40%)</button>
-          <button style="background:#d3869b; color:#141615;" onclick="lanzarEvento('sabotear_generadores')">💥 Dañar generadores (140-150)</button>
-          <button style="background:#8ec07c; color:#141615;" onclick="lanzarEvento('bendicion')">✨ Reparar / Bendecir (+25%)</button>
+          <button style="background:#d3869b; color:#141615;" onclick="lanzarEvento('sabotear_generadores')">💥 Dañar generadores</button>
+          <button style="background:#8ec07c; color:#141615;" onclick="lanzarEvento('bendicion')">✨ Bendición del Profeta (+25%)</button>
           <div style="display:flex; gap:4px; align-items:center; margin-left:auto;">
-            <input id="sabotarPiso" type="number" min="1" max="150" value="10" title="Piso a aislar"
-              style="width:58px; background:#141715; border:1px solid var(--border); color:var(--text); padding:6px; border-radius:4px; font-size:12px;" />
-            <button class="ghost" onclick="lanzarEvento('cortar_piso')">🔒 Cortar piso</button>
+            <input id="sabotarPiso" type="number" min="1" max="150" value="10" style="width:56px; background:#141715; border:1px solid var(--border); color:var(--text); padding:6px; border-radius:4px; font-size:12px;" />
+            <button class="ghost" onclick="lanzarEvento('cortar_piso')">🔒 Aislar piso</button>
           </div>
         </div>
       </div>
@@ -290,18 +189,19 @@
             <span class="badge charla">Profeta Perdido</span>
           </div>
           <div style="display:flex; gap:6px; margin-bottom:10px;">
-            <input id="rumorInput" type="text" placeholder="Susurra un rumor como el Profeta Perdido..."
+            <input id="rumorInput" type="text" placeholder="Susurra un rumor como el Profeta..."
               style="flex:1; background:#141715; border:1px solid var(--border); color:var(--text); padding:7px 9px; border-radius:4px; font-size:12px;"
               onkeydown="if(event.key==='Enter') enviarRumor()" />
-            <input id="rumorPiso" type="number" min="1" max="150" value="148" title="Piso de origen"
-              style="width:54px; background:#141715; border:1px solid var(--border); color:var(--text); padding:7px 6px; border-radius:4px; font-size:12px;" />
+            <input id="rumorPiso" type="number" min="1" max="150" value="148"
+              style="width:52px; background:#141715; border:1px solid var(--border); color:var(--text); padding:7px 6px; border-radius:4px; font-size:12px;" />
             <button id="rumorBtn" onclick="enviarRumor()">Susurrar</button>
           </div>
           <div id="rumorsFeed"></div>
         </div>
+
         <div class="card">
           <div class="card-header">
-            <h3>Actividad reciente del Silo</h3>
+            <h3>Conversaciones y actividad</h3>
             <span class="badge normal">En vivo</span>
           </div>
           <div id="globalFeed"></div>
@@ -312,92 +212,48 @@
 
   <script>
     let pisoActivo = null;
-    let agentesPorPiso = {};
-
-    const COLOR_ROL = {
-      Tecnico: '#83a598',
-      Cocinero: '#fe8019',
-      Agronomo: '#8ec07c'
-    };
-
-    const ICONO_EFECTO = {
-      energia: '⚡ Energía',
-      comida: '🍲 Comida',
-      fe: '✨ Fe',
-      panico: '🚨 Pánico',
-      tension: '💬 Tensión'
-    };
+    const COLOR_ROL = { Tecnico: '#83a598', Cocinero: '#fe8019', Agronomo: '#8ec07c', Clerigo: '#fabd2f', Guardia: '#d3869b' };
+    const ICONO_EFECTO = { energia: '⚡ Energía', comida: '🍲 Comida', fe: '✨ Fe', politica: '⚖️ Política', panico: '🚨 Pánico', tension: '💬 Tensión' };
 
     function infoEstrato(num) {
-      if (num <= 50) return { label: 'Estrato Alto', cls: 'normal', rowCls: 'stratum-high' };
-      if (num <= 100) return { label: 'Estrato Medio', cls: 'charla', rowCls: 'stratum-mid' };
+      if (num <= 50) return { label: 'Alto · Consejo', cls: 'normal', rowCls: 'stratum-high' };
+      if (num <= 100) return { label: 'Medio · Guardia', cls: 'charla', rowCls: 'stratum-mid' };
       return { label: 'Marginado', cls: 'alerta', rowCls: 'stratum-low' };
     }
 
     function crearAvatarSVG(rol, accion) {
       const suit = COLOR_ROL[rol] || '#a89984';
-      const head = '#ebdbb2';
-      const visor = accion === 'rezar' ? '#fabd2f' : '#1d2021';
       return `
-        <svg class="person-avatar ${accion || ''}" viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg">
-          ${accion === 'rezar' ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
-          <circle cx="23" cy="14" r="8" fill="${head}" />
-          <rect x="17" y="12" width="12" height="4" rx="2" fill="${visor}" />
+        <svg class="person-avatar" viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg">
+          ${rol === 'Clerigo' || accion === 'rezar' ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
+          <circle cx="23" cy="14" r="8" fill="#ebdbb2" />
+          <rect x="17" y="12" width="12" height="4" rx="2" fill="${accion === 'rezar' ? '#fabd2f' : '#1d2021'}" />
           <path d="M12 28 C12 23, 34 23, 34 28 L36 46 L10 46 Z" fill="${suit}" />
-          <rect x="17" y="31" width="12" height="3" rx="1" fill="#1d2021" opacity="0.55" />
-          ${accion === 'rezar'
-            ? `<path d="M12 29 L19 23 M34 29 L27 23" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>`
-            : `<path d="M11 29 L8 42 M35 29 L38 42" stroke="${suit}" stroke-width="5" stroke-linecap="round"/>`
-          }
           <rect x="14" y="45" width="7" height="15" rx="3" fill="#282828" />
           <rect x="25" y="45" width="7" height="15" rx="3" fill="#282828" />
         </svg>
       `;
     }
 
-    function iconoSector(tipo) {
-      if (tipo === 'Generador') return '⚙ GENERADORES';
-      if (tipo === 'Hidroponia') return '🌿 HIDROPONÍA';
-      if (tipo === 'Cocina') return '🍲 COCINA';
-      return '🛏 VIVIENDA';
-    }
-
     async function enviarRumor() {
       const input = document.getElementById('rumorInput');
       const pisoInput = document.getElementById('rumorPiso');
-      const btn = document.getElementById('rumorBtn');
       const texto = input.value.trim();
       if (!texto) return;
-
-      let key = localStorage.getItem('silo_cron_key') || '';
-      btn.disabled = true;
-      try {
-        const res = await fetch('/api/rumor', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(key ? { 'X-Cron-Key': key } : {})
-          },
-          body: JSON.stringify({ texto, piso_origen: Number(pisoInput.value) || 148 })
-        });
-        const data = await res.json();
-        if (res.status === 401) {
-          const nueva = prompt('Ingresa la clave CRON_SECRET:');
-          if (nueva) {
-            localStorage.setItem('silo_cron_key', nueva.trim());
-            btn.disabled = false;
-            return enviarRumor();
-          }
-          alert('Error: ' + data.error);
-        } else if (data.ok) {
-          input.value = '';
-          await cargarEstado();
-        } else {
-          alert('Error: ' + data.error);
-        }
-      } finally {
-        btn.disabled = false;
-      }
+      const key = localStorage.getItem('silo_cron_key') || '';
+      const res = await fetch('/api/rumor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Cron-Key': key } : {}) },
+        body: JSON.stringify({ texto, piso_origen: Number(pisoInput.value) || 148 })
+      });
+      const data = await res.json();
+      if (res.status === 401) {
+        const nueva = prompt('Ingresa la clave CRON_SECRET:');
+        if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); return enviarRumor(); }
+      } else if (data.ok) {
+        input.value = '';
+        await cargarEstado();
+      } else alert('Error: ' + data.error);
     }
 
     async function lanzarEvento(tipo) {
@@ -405,91 +261,67 @@
       const key = localStorage.getItem('silo_cron_key') || '';
       const res = await fetch('/api/evento', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(key ? { 'X-Cron-Key': key } : {})
-        },
+        headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Cron-Key': key } : {}) },
         body: JSON.stringify({ tipo, piso })
       });
       const data = await res.json();
       if (res.status === 401) {
         const nueva = prompt('Ingresa la clave CRON_SECRET:');
-        if (nueva) {
-          localStorage.setItem('silo_cron_key', nueva.trim());
-          return lanzarEvento(tipo);
-        }
-        alert('Error: ' + data.error);
+        if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); return lanzarEvento(tipo); }
       } else if (data.ok) {
         await cargarEstado();
         if (pisoActivo) await verPiso(pisoActivo);
-      } else {
-        alert('Error: ' + data.error);
-      }
+      } else alert('Error: ' + data.error);
     }
 
     async function cargarEstado() {
       const res = await fetch('/api/estado');
       const data = await res.json();
       const s = data.silo;
-
       document.getElementById('reloj').textContent = `Día ${s.dia} · ${String(s.hora).padStart(2, '0')}:00`;
       document.getElementById('elecVal').textContent = `${s.electricidad_total}%`;
       document.getElementById('elecBar').style.width = `${s.electricidad_total}%`;
       document.getElementById('comVal').textContent = `${s.comida_total}%`;
       document.getElementById('comBar').style.width = `${s.comida_total}%`;
+      const ord = s.orden_politico ?? 70;
+      document.getElementById('ordVal').textContent = `${ord}%`;
+      document.getElementById('ordBar').style.width = `${ord}%`;
 
-      if (data.agentes_por_piso) {
-        agentesPorPiso = data.agentes_por_piso;
-      }
-
-      const shaft = document.getElementById('shaft');
-      shaft.innerHTML = data.pisos.map(p => {
+      const ap = data.agentes_por_piso || {};
+      document.getElementById('shaft').innerHTML = data.pisos.map(p => {
         const est = infoEstrato(p.numero);
-        const count = agentesPorPiso[p.numero] || 0;
-        const pipClass = p.estado === 'alerta' ? 'alert' : (p.estado === 'charla' ? 'talk' : '');
-        const pips = Array.from({ length: Math.min(count, 4) })
-          .map(() => `<span class="pip ${pipClass}"></span>`).join('');
+        const count = ap[p.numero] || 0;
         return `
           <div id="floor-${p.numero}" class="floor-row ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
-            <div class="f-left">
-              <span class="f-num">P${p.numero}</span>
-              <span class="f-type">${p.tipo}</span>
-            </div>
-            <div class="f-shaft">↕</div>
-            <div class="f-right">
-              ${pips}
-              ${count ? `<span class="f-count">${count}</span>` : ''}
-            </div>
+            <div class="f-left"><span class="f-num">P${p.numero}</span><span class="f-type">${p.tipo}</span></div>
+            <div class="f-shaft">${p.energia_local}%</div>
+            <div class="f-right">${'<span class="pip"></span>'.repeat(Math.min(count, 3))} ${count}</div>
           </div>
         `;
       }).join('');
 
       const horaAbs = data.hora_abs ?? (s.dia * 24 + s.hora);
-      document.getElementById('rumorsFeed').innerHTML = data.rumores && data.rumores.length
+      document.getElementById('rumorsFeed').innerHTML = data.rumores.length
         ? data.rumores.map(r => {
-            const pendiente = (r.visible_desde_hora || 0) > horaAbs;
-            const efLabel = ICONO_EFECTO[r.tipo_efecto] || '💬 Tensión';
-            const estadoTag = pendiente
-              ? `<span class="tag" style="color:var(--alert);">⏳ Se revelará en D${Math.floor(r.visible_desde_hora/24)} ${String(r.visible_desde_hora%24).padStart(2,'0')}:00</span>`
-              : `<span class="tag">${efLabel} · ${r.efecto_aplicado ? '🌍 150 pisos' : 'x' + r.menciones}</span>`;
+            const pend = (r.visible_desde_hora || 0) > horaAbs;
             return `
-              <div class="msg" style="${pendiente ? 'opacity:0.75;' : ''}">
-                <strong>P${r.piso_origen} · ${r.creado_por}</strong>${estadoTag}
+              <div class="msg" style="${pend ? 'opacity:0.7;' : ''}">
+                <strong>P${r.piso_origen} · ${r.creado_por}</strong>
+                <span class="tag">${pend ? '⏳ En 1h' : (ICONO_EFECTO[r.tipo_efecto] || '💬') + ' · x' + r.menciones}</span>
                 <div>${r.texto}</div>
               </div>
             `;
           }).join('')
-        : '<div style="color:var(--muted); font-size:13px;">Aún no circulan rumores nuevos sobre el Profeta Perdido.</div>';
+        : '<div style="color:var(--muted); font-size:12px;">Sin rumores aún.</div>';
 
       document.getElementById('globalFeed').innerHTML = data.ultimos.length
         ? data.ultimos.map(m => `
             <div class="msg">
-              <strong>P${m.piso} · ${m.agente_nombre}</strong>
-              <span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
+              <strong>P${m.piso} · ${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
               <div>${m.contenido}</div>
             </div>
           `).join('')
-        : '<div style="color:var(--muted); font-size:13px;">Sin registros aún. Pulsa "+1 Hora (Tick)".</div>';
+        : '<div style="color:var(--muted); font-size:12px;">Sin registros aún.</div>';
     }
 
     async function verPiso(num) {
@@ -499,114 +331,63 @@
       if (!res.ok) return;
       const data = await res.json();
       const est = infoEstrato(data.piso.numero);
-      const eLocal = data.piso.energia_local ?? 50;
-      const cLocal = data.piso.comida_local ?? 50;
+      const ultMap = {};
+      for (const m of data.mensajes) if (!ultMap[m.agente_nombre]) ultMap[m.agente_nombre] = m;
 
-      const ultimoPorAgente = {};
-      for (const m of data.mensajes) {
-        if (!ultimoPorAgente[m.agente_nombre]) {
-          ultimoPorAgente[m.agente_nombre] = m;
-        }
-      }
+      const personas = data.agentes.map(a => {
+        const u = ultMap[a.nombre];
+        const acc = u ? u.accion : '';
+        return `
+          <div class="person">
+            <div class="person-bubble ${acc}">${u ? u.contenido.slice(0, 68) : 'En silencio.'}</div>
+            ${crearAvatarSVG(a.rol, acc)}
+            <div class="person-name">${a.nombre}</div>
+            <div class="person-role">${a.rango || a.rol}</div>
+            <div class="person-role" style="color:var(--hydro);">${a.faccion || ''}</div>
+          </div>
+        `;
+      }).join('');
 
-      const personasHtml = data.agentes.length
-        ? data.agentes.map(a => {
-            const ult = ultimoPorAgente[a.nombre];
-            const accion = ult ? ult.accion : '';
-            const burbuja = ult
-              ? `<div class="person-bubble ${accion}">${ult.accion === 'rezar' ? '🙏 ' : ''}${ult.contenido.slice(0, 68)}${ult.contenido.length > 68 ? '…' : ''}</div>`
-              : `<div class="person-bubble">En silencio en el sector.</div>`;
-            return `
-              <div class="person">
-                ${burbuja}
-                ${crearAvatarSVG(a.rol, accion)}
-                <div class="person-name">${a.nombre}</div>
-                <div class="person-role">${a.rol} · ${a.rasgo.split(' ')[0]}</div>
-                <div class="mini-bars" title="Hambre: ${a.hambre}/100 | Energía: ${a.energia}/100">
-                  <div class="mini-bar"><span style="width:${100 - a.hambre}%; background:var(--ok);"></span></div>
-                  <div class="mini-bar"><span style="width:${a.energia}%; background:var(--talk);"></span></div>
-                </div>
-              </div>
-            `;
-          }).join('')
-        : `<div style="color:var(--muted); font-size:13px; padding:30px 0; z-index:2;">Pasillo vacío. Nadie se encuentra en este piso ahora.</div>`;
-
-      const msgsHtml = data.mensajes.length
-        ? data.mensajes.map(m => `
-            <div class="msg">
-              <strong>${m.agente_nombre}</strong>
-              <span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span>
-              <div>${m.contenido}</div>
-            </div>
-          `).join('')
-        : '<div style="color:var(--muted); font-size:13px;">Aún no hay conversaciones registradas en este nivel.</div>';
+      const msgs = data.mensajes.map(m => `
+        <div class="msg"><strong>${m.agente_nombre}</strong><span class="tag">${m.accion}</span><div>${m.contenido}</div></div>
+      `).join('') || '<div style="color:var(--muted); font-size:12px;">Sin conversaciones en este piso.</div>';
 
       document.getElementById('pisoInfo').innerHTML = `
         <div class="card-header">
-          <div>
-            <h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3>
-            <span style="font-size:11px; color:var(--muted);">${data.agentes.length} habitante(s) presente(s)</span>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <span class="badge ${est.cls}">${est.label}</span>
-            <span class="badge ${data.piso.estado}">${data.piso.estado}</span>
-          </div>
+          <div><h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3><span style="font-size:11px; color:var(--muted);">${data.agentes.length} habitante(s)</span></div>
+          <div style="display:flex; gap:6px;"><span class="badge ${est.cls}">${est.label}</span><span class="badge ${data.piso.estado}">${data.piso.estado}</span></div>
         </div>
-
         <div class="local-services">
-          <div>⚡ Energía local <strong style="color:var(--text)">${eLocal}%</strong><span class="bar-wrap"><span class="bar" style="width:${eLocal}%; background:${eLocal < 35 ? 'var(--alert)' : 'var(--talk)'}"></span></span></div>
-          <div>🍲 Comida/Agua <strong style="color:var(--text)">${cLocal}%</strong><span class="bar-wrap"><span class="bar" style="width:${cLocal}%; background:${cLocal < 35 ? 'var(--alert)' : 'var(--ok)'}"></span></span></div>
+          <div>⚡ Energía local <strong>${data.piso.energia_local}%</strong> (derivada de red global)</div>
+          <div>🍲 Comida/Agua <strong>${data.piso.comida_local}%</strong></div>
         </div>
-
-        <div class="room-stage type-${data.piso.tipo}">
-          <span class="room-prop">${iconoSector(data.piso.tipo)}</span>
-          ${personasHtml}
-        </div>
-
-        <div style="margin-top:16px;">
-          <h4 style="font-size:12px; color:var(--muted); text-transform:uppercase; margin-bottom:6px;">Registro del piso</h4>
-          ${msgsHtml}
-        </div>
+        <div class="room-stage">${personas}</div>
+        <div style="margin-top:12px;">${msgs}</div>
       `;
-
       cargarEstado();
     }
 
     async function irPiso(num) {
-      if (!num || num < 1 || num > 150) return;
       await verPiso(num);
       const el = document.getElementById(`floor-${num}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     async function avanzarTick() {
-      let key = localStorage.getItem('silo_cron_key') || '';
       const btn = document.getElementById('tickBtn');
-      btn.disabled = true;
-      btn.textContent = 'Pensando...';
+      const key = localStorage.getItem('silo_cron_key') || '';
+      btn.disabled = true; btn.textContent = 'Pensando...';
       try {
-        const res = await fetch('/tick', {
-          method: 'POST',
-          headers: key ? { 'X-Cron-Key': key } : {}
-        });
+        const res = await fetch('/tick', { method: 'POST', headers: key ? { 'X-Cron-Key': key } : {} });
         const data = await res.json();
         if (res.status === 401) {
           const nueva = prompt('Ingresa la clave CRON_SECRET:');
-          if (nueva) {
-            localStorage.setItem('silo_cron_key', nueva.trim());
-            btn.disabled = false;
-            btn.textContent = '+1 Hora (Tick)';
-            return avanzarTick();
-          }
-          alert('Error: ' + data.error);
+          if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); btn.disabled = false; btn.textContent = '+1 Hora (Tick)'; return avanzarTick(); }
         } else if (data.ok) {
           await irPiso(data.piso);
-        } else {
-          alert('Error: ' + data.error);
-        }
+        } else alert('Error: ' + data.error);
       } finally {
-        btn.disabled = false;
-        btn.textContent = '+1 Hora (Tick)';
+        btn.disabled = false; btn.textContent = '+1 Hora (Tick)';
       }
     }
 
