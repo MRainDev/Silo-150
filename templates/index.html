@@ -1051,6 +1051,8 @@
               <button style="background:#485a5e; color:#fff; border-color:#344347;" onclick="lanzarEvento('fallo_pantalla')">📺 Fallo en La Pantalla (P1)</button>
               <button style="background:#5f8769; color:#fff; border-color:#47664f;" onclick="lanzarEvento('mantenimiento_gen')">🔧 Purgar vapor y reparar Generador (+22%)</button>
               <button style="background:#6c997a; color:#0c110e; border-color:#4f735b;" onclick="lanzarEvento('bendicion')">✨ Estabilizar todo el Silo (+25%)</button>
+              <div class="ctrl-section-label">Ciclo del Silo</div>
+              <button style="background:#2e1615; color:#f2a39b; border-color:#7d332c;" onclick="reiniciarSilo()">🔄 Reiniciar Silo desde Día 1 (recrear DB)</button>
             </div>
           </div>
         </div>
@@ -1367,6 +1369,29 @@
         await cargarEstado();
       } else {
         mostrarToast('Error: ' + data.error);
+      }
+    }
+
+    async function reiniciarSilo() {
+      if (!confirm('¿Seguro que quieres reiniciar el Silo 150 desde el Día 1? Se recrearán los 150 niveles, residentes y reliquias.')) return;
+      const key = localStorage.getItem('silo_cron_key') || '';
+      const res = await fetch('/admin/reset', {
+        method: 'POST',
+        headers: key ? { 'X-Cron-Key': key } : {}
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        const nueva = prompt('Ingresa la clave CRON_SECRET:');
+        if (nueva) { localStorage.setItem('silo_cron_key', nueva.trim()); return reiniciarSilo(); }
+        return;
+      }
+      if (data.ok) {
+        shaftConstruido = false;
+        mostrarToast(data.msg);
+        await cargarEstado();
+        await irPiso(1);
+      } else {
+        mostrarToast('Error reiniciando: ' + (data.error || res.status));
       }
     }
 

@@ -180,6 +180,37 @@ class DB:
         else:
             self.conn.execute(sql, params)
 
+    def execute_batch(self, statements, chunk_size=40):
+        """Ejecuta múltiples (sql, params) en lotes para no saturar Turso HTTP."""
+        if not statements:
+            return
+        if self.es_turso:
+            for i in range(0, len(statements), chunk_size):
+                chunk = statements[i:i + chunk_size]
+                reqs = []
+                for sql, params in chunk:
+                    stmt = {"sql": sql}
+                    if params:
+                        stmt["args"] = [self._encode_arg(p) for p in params]
+                    reqs.append({"type": "execute", "stmt": stmt})
+                reqs.append({"type": "close"})
+                req = urllib.request.Request(
+                    self.url,
+                    data=json.dumps({"requests": reqs}).encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {TURSO_TOKEN}",
+                        "Content-Type": "application/json"
+                    }
+                )
+                with urllib.request.urlopen(req, timeout=25) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                for res in (data.get("results") or []):
+                    if res.get("type") == "error":
+                        raise RuntimeError(res.get("error", {}).get("message", "Error SQL en lote Turso"))
+        else:
+            for sql, params in statements:
+                self.conn.execute(sql, params)
+
     def commit(self):
         if not self.es_turso and self.conn:
             self.conn.commit()
@@ -321,7 +352,7 @@ def calcular_energia_desde_global(numero: int, elec_global: int) -> int:
 
 def calcular_comida_base(numero: int) -> int:
     ratio = (numero - 1) / (TOTAL_PISOS - 1)
-    return max(10, min(100, int(round(98 - ratio * 75))))
+    return max(38, min(98, int(round(98 - ratio * 56))))
 
 
 def sincronizar_energia_pisos(db, elec_global: int):
@@ -536,8 +567,9 @@ def asegurar_esquema(db, forzar: bool = False):
 
 def init_db():
     db = DB()
-    if os.path.exists("schema.sql"):
-        with open("schema.sql", "r", encoding="utf-8") as f:
+    schema_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
+    if os.path.exists(schema_path):
+        with open(schema_path, "r", encoding="utf-8") as f:
             for sql in (s.strip() for s in f.read().split(";") if s.strip()):
                 db.execute(sql)
 
@@ -548,13 +580,15 @@ def init_db():
 
     existe = db.query_one("SELECT COUNT(*) AS total FROM pisos")["total"]
     if existe == 0:
+        pisos_stmts = []
         for n in range(1, TOTAL_PISOS + 1):
             tipo = tipo_de_piso(n)
-            db.execute(
+            pisos_stmts.append((
                 """INSERT INTO pisos (numero, tipo, sector, estado, energia_local, comida_local, estrato)
                    VALUES (?, ?, ?, 'normal', ?, ?, ?)""",
                 (n, tipo, sector_de_piso(n, tipo), calcular_energia_desde_global(n, elec_global), calcular_comida_base(n), estrato_de_piso(n))
-            )
+            ))
+        db.execute_batch(pisos_stmts)
     else:
         db.execute("""
             UPDATE pisos SET
@@ -575,6 +609,7 @@ def init_db():
 
     total_agentes = db.query_one("SELECT COUNT(*) AS total FROM agentes")["total"]
     if total_agentes == 0:
+        agentes_stmts = []
         for n in range(1, TOTAL_PISOS + 1):
             objetivo = 2 if (n <= 6 or n >= 145 or n % 25 == 0) else 1
             for i in range(objetivo):
@@ -592,7 +627,7 @@ def init_db():
                     "Mecánica" if rol == "Mecanico" else
                     random.choice(FACCIONES)
                 )
-                db.execute(
+                agentes_stmts.append((
                     """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, sospecha, sindrome, en_limpieza, rasgo)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100, 1, ?, 0, 0, ?)""",
                     (
@@ -603,12 +638,13 @@ def init_db():
                         random.choice(SECTAS),
                         random.randint(35, 90),
                         n,
-                        random.randint(10, 35),
-                        random.randint(60, 95),
+                        random.randint(10, 30),
+                        random.randint(70, 95),
                         random.randint(0, 22),
                         random.choice(RASGOS),
                     ),
-                )
+                ))
+        db.execute_batch(agentes_stmts)
 
     # Sembrar reliquias iniciales si el archivo aún está vacío
     total_reliquias = db.query_one("SELECT COUNT(*) AS total FROM reliquias")["total"]
@@ -645,6 +681,29 @@ def admin_init():
         init_db()
         return jsonify({"ok": True, "msg": "Base de datos inicializada/migrada."})
     except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/admin/reset", methods=["POST", "GET"])
+def admin_reset():
+    """Reinicia el Silo 150 desde cero (Día 1, 150 niveles, residentes y reliquias nuevas)."""
+    if not autorizar():
+        return jsonify({"ok": False, "error": "No autorizado"}), 401
+    db = DB()
+    try:
+        for tabla in ("limpiezas", "reliquias", "relaciones", "mensajes", "rumores", "acciones_web", "agentes", "pisos", "estado_silo"):
+            try:
+                db.execute(f"DROP TABLE IF EXISTS {tabla}")
+            except Exception:
+                pass
+        db.commit()
+        db.close()
+        global _SCHEMA_MIGRADO
+        _SCHEMA_MIGRADO = False
+        init_db()
+        return jsonify({"ok": True, "msg": "Silo 150 reiniciado desde Día 1 con todos los pisos y residentes."})
+    except Exception as e:
+        db.close()
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
@@ -993,8 +1052,13 @@ def tick():
         nueva_hora = 0
         nuevo_dia += 1
 
-    elec = max(0, min(100, silo["electricidad_total"] - random.randint(0, 2)))
-    comida = max(0, min(100, silo["comida_total"] - random.randint(0, 2)))
+    # Desgaste gradual y sostenible (evita extinción masiva en pocos ticks)
+    if nueva_hora % 3 == 0:
+        elec = max(5, min(100, silo["electricidad_total"] - random.randint(0, 1)))
+        comida = max(5, min(100, silo["comida_total"] - random.randint(0, 1)))
+    else:
+        elec = max(5, min(100, silo["electricidad_total"]))
+        comida = max(5, min(100, silo["comida_total"]))
     orden = silo.get("orden_politico", 70)
     fe = silo.get("fe_global", 65)
     bajas_total = silo.get("bajas", 0)
@@ -1004,50 +1068,86 @@ def tick():
     hora_abs_actual = nuevo_dia * 24 + nueva_hora
 
     # El polvo se acumula lentamente sobre el sensor de la Cafetería (P1)
-    if nueva_hora % 2 == 0:
-        sensor = max(8, sensor - random.randint(1, 2))
-    vigilancia = max(10, min(100, vigilancia + (2 if orden < 55 else -1)))
+    if nueva_hora % 4 == 0:
+        sensor = max(8, sensor - 1)
+    vigilancia = max(10, min(100, vigilancia + (1 if orden < 55 else -1)))
+
+    # Ciclo de descanso nocturno (00:00–05:00) recupera energía
+    es_noche = 0 <= nueva_hora <= 5
+    delta_energia_noche = 10 if es_noche else 0
 
     db.execute("""
         UPDATE agentes SET
-            hambre = MIN(100, hambre + CASE
+            hambre = MIN(100, MAX(0, hambre + CASE
+                WHEN piso_actual IN (SELECT numero FROM pisos WHERE comida_local <= 10) THEN 3
+                WHEN ? = 0 THEN 1
+                ELSE 0 END)),
+            energia = MIN(100, MAX(0, energia + ? - CASE
                 WHEN piso_actual <= 35 THEN 1
-                WHEN piso_actual <= 100 THEN 2
-                ELSE 4 END + CASE
-                WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local <= 15 OR comida_local <= 15) THEN 6
-                ELSE 0 END),
-            energia = MAX(0, energia - CASE
-                WHEN piso_actual <= 35 THEN 1
-                WHEN piso_actual <= 100 THEN 3
-                ELSE 5 END),
+                WHEN piso_actual <= 100 THEN 1
+                ELSE 2 END)),
             salud = MIN(100, MAX(0, salud + CASE
-                WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local <= 15 OR comida_local <= 15) THEN -12
-                WHEN (hambre >= 90 OR energia <= 5) THEN -10
-                WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local >= 50 AND comida_local >= 50) THEN 3
+                WHEN (hambre >= 95 OR energia <= 0) THEN -4
+                WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local <= 10 AND comida_local <= 10) THEN -3
+                WHEN piso_actual IN (SELECT numero FROM pisos WHERE energia_local >= 30 AND comida_local >= 25) THEN 2
                 ELSE 0 END)),
             sindrome = CASE
-                WHEN (COALESCE(sospecha, 0) >= 55 OR (salud <= 55 AND energia <= 35)) THEN 1
-                WHEN (COALESCE(sospecha, 0) <= 25 AND salud >= 75 AND energia >= 55) THEN 0
+                WHEN (COALESCE(sospecha, 0) >= 60 OR (salud <= 45 AND energia <= 25)) THEN 1
+                WHEN (COALESCE(sospecha, 0) <= 25 AND salud >= 70 AND energia >= 50) THEN 0
                 ELSE COALESCE(sindrome, 0) END
         WHERE COALESCE(vivo, 1) = 1
-    """)
+    """, (nueva_hora % 2, delta_energia_noche))
 
-    db.execute("UPDATE pisos SET comida_local = MAX(0, comida_local - 2)")
+    # La comida local baja suavemente y las Granjas/Cocinas la reponen
+    if nueva_hora % 4 == 0:
+        db.execute("UPDATE pisos SET comida_local = MAX(10, comida_local - 1) WHERE tipo NOT IN ('Hidroponia', 'Cocina')")
+    if nueva_hora % 6 == 0:
+        db.execute("UPDATE pisos SET comida_local = MIN(100, comida_local + 3) WHERE tipo IN ('Hidroponia', 'Cocina') AND energia_local >= 20")
 
     muertos = db.query_all("""
         SELECT id, nombre, piso_actual, rango FROM agentes
-        WHERE COALESCE(vivo, 1) = 1 AND (salud <= 0 OR (hambre >= 100 AND energia <= 0))
+        WHERE COALESCE(vivo, 1) = 1 AND salud <= 0
     """)
     bajas_tick = []
     for m in muertos:
         db.execute("UPDATE agentes SET vivo = 0 WHERE id = ?", (m["id"],))
         bajas_total += 1
-        desc_muerte = f"💀 {m['nombre']} ({m.get('rango', '')}) ha muerto/desaparecido en el Piso {m['piso_actual']} por falta de recursos."
+        desc_muerte = f"💀 {m['nombre']} ({m.get('rango', '')}) ha muerto en el Piso {m['piso_actual']}."
         bajas_tick.append(desc_muerte)
         db.execute(
             "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
             (m["piso_actual"], "SISTEMA SILO", "alerta", desc_muerte, nuevo_dia, nueva_hora)
         )
+
+    # Lotería de Nacimientos / Reemplazos de El Pacto (evita que el Silo quede vacío)
+    vivos_row = db.query_one("SELECT COUNT(*) AS total FROM agentes WHERE COALESCE(vivo, 1) = 1")
+    vivos_total = vivos_row["total"] if vivos_row else 0
+    if vivos_total < 140 and comida >= 30 and (nueva_hora == 12 or vivos_total < 20):
+        piso_vacio = db.query_one("""
+            SELECT numero FROM pisos p
+            WHERE NOT EXISTS (SELECT 1 FROM agentes a WHERE a.piso_actual = p.numero AND COALESCE(a.vivo, 1) = 1)
+            ORDER BY RANDOM() LIMIT 1
+        """)
+        if piso_vacio:
+            np = piso_vacio["numero"]
+            nuevo_nombre = f"{random.choice(NOMBRES)}-{np}R"
+            nuevo_rol = (
+                "Judicial" if np == 3 else
+                "Ingeniero TI" if np == 4 else
+                "Sheriff" if np in (6, 45) else
+                "Medico" if np in (20, 90) else
+                "Mecanico" if np >= 140 else
+                random.choice(ROLES)
+            )
+            db.execute(
+                """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, sospecha, sindrome, en_limpieza, rasgo)
+                   VALUES (?, ?, ?, ?, ?, 60, ?, 15, 85, 100, 1, 0, 0, 0, ?)""",
+                (nuevo_nombre, nuevo_rol, rango_por_estrato(np), random.choice(FACCIONES), random.choice(SECTAS), np, random.choice(RASGOS))
+            )
+            db.execute(
+                "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+                (np, "EL PACTO", "hablar", f"📜 Lotería del Pacto: {nuevo_nombre} ({nuevo_rol}) fue asignado al Nivel {np}.", nuevo_dia, nueva_hora)
+            )
 
     rumor_espontaneo = ""
     if random.random() < 0.22:
@@ -1075,7 +1175,7 @@ def tick():
         db.commit()
         db.close()
         invalidar_cache()
-        return jsonify({"ok": False, "error": "Todos los habitantes han muerto."}), 400
+        return jsonify({"ok": False, "error": "Todos los residentes han muerto. Usa Reiniciar Silo en la pestaña Control o visita /admin/reset."}), 400
 
     piso = db.query_one("SELECT * FROM pisos WHERE numero = ?", (agente["piso_actual"],))
     piso["sector"] = piso.get("sector") or sector_de_piso(piso["numero"], piso.get("tipo", ""))
