@@ -124,9 +124,14 @@ def calcular_comida_base(numero: int) -> int:
 
 
 def sincronizar_energia_pisos(db, elec_global: int):
-    for n in range(1, TOTAL_PISOS + 1):
-        e_local = calcular_energia_desde_global(n, elec_global)
-        db.execute("UPDATE pisos SET energia_local = ? WHERE numero = ?", (e_local, n))
+    """Recalcula los 150 pisos en UNA sola consulta SQL (evita bloqueos con Turso)."""
+    db.execute(
+        """UPDATE pisos
+           SET energia_local = MIN(100, MAX(0, CAST(ROUND(
+               ? * (1.0 - ((numero - 1.0) / ?) * 0.65)
+           ) AS INTEGER)))""",
+        (elec_global, TOTAL_PISOS - 1)
+    )
 
 
 def clasificar_relacion(afinidad: int) -> str:
@@ -262,7 +267,6 @@ def init_db():
         for sql in sentencias:
             db.execute(sql)
 
-    # Asegurar tabla relaciones incluso si schema.sql aún no se actualizó
     db.execute("""
         CREATE TABLE IF NOT EXISTS relaciones (
             agente_a INTEGER NOT NULL,
@@ -316,10 +320,14 @@ def init_db():
                 (n, tipo, calcular_energia_desde_global(n, elec_global), calcular_comida_base(n), estrato_de_piso(n))
             )
     else:
-        for n in range(1, TOTAL_PISOS + 1):
-            db.execute("UPDATE pisos SET estrato = ? WHERE numero = ?", (estrato_de_piso(n), n))
+        db.execute("""
+            UPDATE pisos SET estrato = CASE
+                WHEN numero <= 50 THEN 'Alto'
+                WHEN numero <= 100 THEN 'Medio'
+                ELSE 'Marginado'
+            END
+        """)
 
-    # Poblar únicamente si el Silo no tiene ningún agente aún (para no revivir muertos)
     total_agentes = db.query_one("SELECT COUNT(*) AS total FROM agentes")["total"]
     if total_agentes == 0:
         for n in range(1, TOTAL_PISOS + 1):
@@ -584,15 +592,12 @@ def tick():
     bajas_total = silo.get("bajas", 0)
     hora_abs_actual = nuevo_dia * 24 + nueva_hora
 
-    # Desgaste vital por estrato
     db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 1), energia = MAX(0, energia - 1) WHERE piso_actual <= 50 AND COALESCE(vivo, 1) = 1")
     db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 2), energia = MAX(0, energia - 3) WHERE piso_actual BETWEEN 51 AND 100 AND COALESCE(vivo, 1) = 1")
     db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 4), energia = MAX(0, energia - 5) WHERE piso_actual > 100 AND COALESCE(vivo, 1) = 1")
 
-    # Consumo continuo de comida local
     db.execute("UPDATE pisos SET comida_local = MAX(0, comida_local - 2)")
 
-    # Daño por escasez crítica en el piso
     db.execute("""
         UPDATE agentes SET salud = MAX(0, salud - 12), hambre = MIN(100, hambre + 6)
         WHERE COALESCE(vivo, 1) = 1 AND piso_actual IN (
@@ -610,7 +615,6 @@ def tick():
         WHERE COALESCE(vivo, 1) = 1 AND (hambre >= 90 OR energia <= 5)
     """)
 
-    # Procesar muertes / desapariciones
     muertos = db.query_all("""
         SELECT id, nombre, piso_actual, rango FROM agentes
         WHERE COALESCE(vivo, 1) = 1 AND (salud <= 0 OR (hambre >= 100 AND energia <= 0))
@@ -626,7 +630,6 @@ def tick():
             (m["piso_actual"], "SISTEMA SILO", "alerta", desc_muerte, nuevo_dia, nueva_hora)
         )
 
-    # Rumor aleatorio espontáneo (20% probabilidad)
     rumor_espontaneo = ""
     if random.random() < 0.20:
         rumor_espontaneo = random.choice(RUMORES_ALEATORIOS)
@@ -637,7 +640,6 @@ def tick():
             (rumor_espontaneo, piso_r, "Susurro Anónimo", nuevo_dia, nueva_hora, hora_abs_actual, clasificar_efecto_rumor(rumor_espontaneo))
         )
 
-    # Aplicar efecto global de rumores ya revelados
     rumores_por_aplicar = db.query_all(
         "SELECT id, texto, tipo_efecto FROM rumores WHERE COALESCE(visible_desde_hora, 0) <= ? AND COALESCE(efecto_aplicado, 0) = 0",
         (hora_abs_actual,)
@@ -649,7 +651,6 @@ def tick():
         db.execute("UPDATE rumores SET efecto_aplicado = 1 WHERE id = ?", (r["id"],))
         efectos_aplicados.append(f"• {desc}")
 
-    # Elegir agente vivo y compañero en su mismo piso
     agente = db.query_one("SELECT * FROM agentes WHERE COALESCE(vivo, 1) = 1 ORDER BY RANDOM() LIMIT 1")
     if not agente:
         db.commit()
@@ -748,13 +749,11 @@ def tick():
         c_local = max(0, c_local - 1)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), hambre = MIN(100, hambre + 3) WHERE id = ?", (agente["id"],))
 
-    # Aplicar cambio de devoción
     db.execute(
         "UPDATE agentes SET devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?",
         (decision.get("cambio_devocion", 0), agente["id"])
     )
 
-    # Actualizar relación con compañero
     rel_actualizada = None
     if companero:
         delta = decision.get("cambio_afinidad", 0)
