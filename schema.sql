@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS estado_silo (
     hora INTEGER DEFAULT 8,
     electricidad_total INTEGER DEFAULT 100,
     comida_total INTEGER DEFAULT 100,
-    orden_politico INTEGER DEFAULT 70
+    orden_politico INTEGER DEFAULT 70,
     bajas INTEGER DEFAULT 0
 );
 
