@@ -1491,8 +1491,9 @@
         if (!el) continue;
         const est = infoEstrato(p.numero);
         el.className = `floor-slab ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}`;
+        el.title = `Nivel ${p.numero} · ${p.sector || p.tipo} | Energía: ${p.energia_local ?? 0}% | Ración: ${p.comida_local ?? 0}%`;
         el.querySelector('.f-sector').textContent = p.sector || p.tipo;
-        el.querySelector('.f-core').textContent = `${p.energia_local}%`;
+        el.querySelector('.f-core').textContent = `${p.energia_local ?? 0}%`;
         const count = ap[p.numero] || 0;
         const suspDot = suspMap[p.numero] ? '<span class="win-pip susp" title="Sospecha alta de Judicial"></span>' : '';
         el.querySelector('.f-right').innerHTML = count === 0
@@ -1591,8 +1592,13 @@
             const u = ultMap[a.nombre];
             const acc = u ? u.accion : '';
             const salud = a.salud ?? 100;
+            const hambre = a.hambre ?? 15;
+            const energia = a.energia ?? 85;
+            const devocion = a.devocion ?? 60;
             const sosp = a.sospecha ?? 0;
             const sind = !!a.sindrome;
+            const faccion = a.faccion || 'Alcaldía y El Pacto';
+            const secta = a.secta || 'Ortodoxos del Pacto';
             const colorSalud = salud < 40 ? 'var(--alert)' : 'var(--ok)';
             return `
               <div class="person ${sind ? 'syndrome' : ''}">
@@ -1600,8 +1606,9 @@
                 ${crearAvatarSVG(a.rol, acc, sind)}
                 <div class="person-name">${escapeHtml(a.nombre)}</div>
                 <div class="person-role">${escapeHtml(a.rango || a.rol)}</div>
-                <div class="person-role" style="color:var(--amber);">${escapeHtml(a.faccion || '')}</div>
-                <div class="person-role" style="color:${colorSalud};">❤️${salud}% · 🍞${100 - a.hambre}% · ⚡${a.energia}%</div>
+                <div class="person-role" style="color:var(--amber);">${escapeHtml(faccion)}</div>
+                <div class="person-role" style="color:var(--screen);">${escapeHtml(secta)} · 📜${devocion}%</div>
+                <div class="person-role" style="color:${colorSalud};">❤️${salud}% · 🍞${Math.max(0, 100 - hambre)}% · ⚡${energia}%</div>
                 <div class="person-role" style="color:${sosp >= 50 ? 'var(--alert)' : 'var(--muted)'};">
                   👁 Sospecha ${sosp}% ${sind ? '· Síndrome' : ''}
                 </div>

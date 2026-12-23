@@ -352,7 +352,7 @@ def calcular_energia_desde_global(numero: int, elec_global: int) -> int:
 
 def calcular_comida_base(numero: int) -> int:
     ratio = (numero - 1) / (TOTAL_PISOS - 1)
-    return max(38, min(98, int(round(98 - ratio * 56))))
+    return max(60, min(100, int(round(100 - ratio * 40))))
 
 
 def sincronizar_energia_pisos(db, elec_global: int):
@@ -638,13 +638,23 @@ def init_db():
                         random.choice(SECTAS),
                         random.randint(35, 90),
                         n,
-                        random.randint(10, 30),
-                        random.randint(70, 95),
+                        random.randint(5, 18),
+                        random.randint(80, 98),
                         random.randint(0, 22),
                         random.choice(RASGOS),
                     ),
                 ))
         db.execute_batch(agentes_stmts)
+    else:
+        # Rellenar datos faltantes en agentes migrados desde versiones anteriores
+        db.execute("UPDATE agentes SET faccion = 'Alcaldía y El Pacto' WHERE faccion IS NULL OR faccion = ''")
+        db.execute("UPDATE agentes SET secta = 'Ortodoxos del Pacto' WHERE secta IS NULL OR secta = ''")
+        db.execute("UPDATE agentes SET hambre = 15 WHERE hambre IS NULL")
+        db.execute("UPDATE agentes SET energia = 85 WHERE energia IS NULL")
+        db.execute("UPDATE agentes SET salud = 100 WHERE salud IS NULL")
+        db.execute("UPDATE agentes SET devocion = 60 WHERE devocion IS NULL")
+        db.execute("UPDATE pisos SET comida_local = 65 WHERE comida_local IS NULL")
+        db.execute("UPDATE pisos SET energia_local = 70 WHERE energia_local IS NULL")
 
     # Sembrar reliquias iniciales si el archivo aún está vacío
     total_reliquias = db.query_one("SELECT COUNT(*) AS total FROM reliquias")["total"]
@@ -809,6 +819,17 @@ def api_piso(numero):
         agentes = db.query_all(
             "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1", (numero,)
         )
+        for a in agentes:
+            a["faccion"] = a.get("faccion") or "Alcaldía y El Pacto"
+            a["secta"] = a.get("secta") or "Ortodoxos del Pacto"
+            a["devocion"] = a["devocion"] if a.get("devocion") is not None else 60
+            a["hambre"] = a["hambre"] if a.get("hambre") is not None else 15
+            a["energia"] = a["energia"] if a.get("energia") is not None else 85
+            a["salud"] = a["salud"] if a.get("salud") is not None else 100
+            a["sospecha"] = a["sospecha"] if a.get("sospecha") is not None else 0
+            a["sindrome"] = a["sindrome"] if a.get("sindrome") is not None else 0
+        piso["comida_local"] = piso["comida_local"] if piso.get("comida_local") is not None else 65
+        piso["energia_local"] = piso["energia_local"] if piso.get("energia_local") is not None else 70
         mensajes = db.query_all(
             "SELECT * FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 30", (numero,)
         )
@@ -1141,8 +1162,16 @@ def tick():
             )
             db.execute(
                 """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, sospecha, sindrome, en_limpieza, rasgo)
-                   VALUES (?, ?, ?, ?, ?, 60, ?, 15, 85, 100, 1, 0, 0, 0, ?)""",
-                (nuevo_nombre, nuevo_rol, rango_por_estrato(np), random.choice(FACCIONES), random.choice(SECTAS), np, random.choice(RASGOS))
+                   VALUES (?, ?, ?, ?, ?, 60, ?, 12, 88, 100, 1, 0, 0, 0, ?)""",
+                (
+                    nuevo_nombre,
+                    nuevo_rol,
+                    rango_por_estrato(np),
+                    "Judicial" if nuevo_rol == "Judicial" else ("TI (Sistemas)" if nuevo_rol == "Ingeniero TI" else ("Mecánica" if nuevo_rol == "Mecanico" else random.choice(FACCIONES))),
+                    random.choice(SECTAS),
+                    np,
+                    random.choice(RASGOS)
+                )
             )
             db.execute(
                 "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
