@@ -5,6 +5,7 @@ import random
 import sqlite3
 import threading
 import urllib.request
+import urllib.error
 from flask import Flask, jsonify, render_template, request
 from simulation import pensar_agente
 
@@ -365,6 +366,36 @@ if not (TURSO_URL and TURSO_TOKEN) or os.environ.get("AUTO_INIT_DB") == "1":
     init_db()
 
 
+@app.route("/admin/check-turso")
+def check_turso():
+    if not autorizar():
+        return jsonify({"ok": False, "error": "No autorizado"}), 401
+    if not (TURSO_URL and TURSO_TOKEN):
+        return jsonify({"ok": False, "error": "Faltan TURSO_DATABASE_URL o TURSO_AUTH_TOKEN"})
+    url = TURSO_URL.replace("libsql://", "https://").rstrip("/") + "/v2/pipeline"
+    body = json.dumps({
+        "requests": [
+            {"type": "execute", "stmt": {"sql": "SELECT 1 AS ok"}},
+            {"type": "close"}
+        ]
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {TURSO_TOKEN}",
+            "Content-Type": "application/json"
+        }
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return jsonify({"status": r.status, "body": json.loads(r.read().decode("utf-8"))})
+    except urllib.error.HTTPError as e:
+        return jsonify({"status": e.code, "error": e.read().decode("utf-8", errors="ignore")}), 500
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/admin/init", methods=["POST", "GET"])
 def admin_init():
     if not autorizar():
@@ -587,7 +618,6 @@ def tick():
     bajas_total = silo.get("bajas", 0)
     hora_abs_actual = nuevo_dia * 24 + nueva_hora
 
-    # Un solo UPDATE para desgaste vital + salud por estrato/escasez
     db.execute("""
         UPDATE agentes SET
             hambre = MIN(100, hambre + CASE
@@ -660,7 +690,6 @@ def tick():
     )
     relacion = obtener_relacion(db, agente["id"], companero["id"]) if companero else None
 
-    # Contexto recortado para respuestas más rápidas y baratas
     historial = db.query_all(
         "SELECT agente_nombre, contenido FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 2",
         (piso["numero"],)
