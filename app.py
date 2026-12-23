@@ -37,6 +37,12 @@ FACCIONES = [
     "Hermandad del Subsuelo",
     "Gremio de Ingenieros"
 ]
+SECTAS = [
+    "Ortodoxos del Profeta",
+    "Reformistas del Ducto",
+    "Culto Apocalíptico",
+    "Escépticos"
+]
 
 RUMORES_ALEATORIOS = [
     "Un clérigo juró ver el rostro del Profeta Perdido en el reflejo del generador.",
@@ -118,10 +124,53 @@ def calcular_comida_base(numero: int) -> int:
 
 
 def sincronizar_energia_pisos(db, elec_global: int):
-    """Recalcula la energía local de los 150 pisos a partir de la energía global."""
     for n in range(1, TOTAL_PISOS + 1):
         e_local = calcular_energia_desde_global(n, elec_global)
         db.execute("UPDATE pisos SET energia_local = ? WHERE numero = ?", (e_local, n))
+
+
+def clasificar_relacion(afinidad: int) -> str:
+    if afinidad >= 70:
+        return "Vínculo profundo / Pareja o hermano"
+    if afinidad >= 35:
+        return "Amigo / Aliado"
+    if afinidad >= 10:
+        return "Simpatía"
+    if afinidad <= -60:
+        return "Enemigo jurado"
+    if afinidad <= -25:
+        return "Rival"
+    if afinidad <= -10:
+        return "Desconfianza"
+    return "Conocido"
+
+
+def obtener_relacion(db, id1: int, id2: int) -> dict:
+    a, b = (id1, id2) if id1 < id2 else (id2, id1)
+    row = db.query_one("SELECT * FROM relaciones WHERE agente_a = ? AND agente_b = ?", (a, b))
+    if row:
+        return row
+    return {"agente_a": a, "agente_b": b, "afinidad": 0, "tipo": "Conocido", "recuerdo": ""}
+
+
+def actualizar_relacion(db, id1: int, id2: int, delta: int, recuerdo: str) -> dict:
+    a, b = (id1, id2) if id1 < id2 else (id2, id1)
+    actual = obtener_relacion(db, a, b)
+    nueva_af = max(-100, min(100, actual["afinidad"] + delta))
+    nuevo_tipo = clasificar_relacion(nueva_af)
+    nuevo_rec = (recuerdo or actual["recuerdo"] or "").strip()[:120]
+    existe = db.query_one("SELECT 1 FROM relaciones WHERE agente_a = ? AND agente_b = ?", (a, b))
+    if existe:
+        db.execute(
+            "UPDATE relaciones SET afinidad = ?, tipo = ?, recuerdo = ?, actualizado_en = CURRENT_TIMESTAMP WHERE agente_a = ? AND agente_b = ?",
+            (nueva_af, nuevo_tipo, nuevo_rec, a, b)
+        )
+    else:
+        db.execute(
+            "INSERT INTO relaciones (agente_a, agente_b, afinidad, tipo, recuerdo) VALUES (?, ?, ?, ?, ?)",
+            (a, b, nueva_af, nuevo_tipo, nuevo_rec)
+        )
+    return {"afinidad": nueva_af, "tipo": nuevo_tipo, "recuerdo": nuevo_rec}
 
 
 def clasificar_efecto_rumor(texto: str) -> str:
@@ -139,25 +188,26 @@ def clasificar_efecto_rumor(texto: str) -> str:
     return "tension"
 
 
-def aplicar_efecto_global_rumor(db, tipo_efecto: str, elec: int, comida: int, orden: int) -> tuple[int, int, int, str]:
+def aplicar_efecto_global_rumor(db, tipo_efecto: str, elec: int, comida: int, orden: int, fe: int) -> tuple[int, int, int, int, str]:
     if tipo_efecto == "energia":
         elec = max(5, elec - 6)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET estado = 'alerta' WHERE numero > 80")
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 5)")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 5) WHERE COALESCE(vivo, 1) = 1")
         resumen = "⚡ Cae la energía global y arrastra los 150 pisos."
     elif tipo_efecto == "comida":
         comida = max(5, comida - 6)
         db.execute("UPDATE pisos SET comida_local = MAX(5, comida_local - 5), estado = 'alerta'")
-        db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 6)")
+        db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 6) WHERE COALESCE(vivo, 1) = 1")
         resumen = "🍲 Racionamiento de comida en todos los pisos."
     elif tipo_efecto == "fe":
         elec = min(100, elec + 2)
         comida = min(100, comida + 2)
         orden = min(100, orden + 5)
+        fe = min(100, fe + 6)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET comida_local = MIN(100, comida_local + 3), estado = 'charla'")
-        db.execute("UPDATE agentes SET energia = MIN(100, energia + 10)")
+        db.execute("UPDATE agentes SET energia = MIN(100, energia + 10), devocion = MIN(100, devocion + 4) WHERE COALESCE(vivo, 1) = 1")
         resumen = "✨ La fe en el Profeta Perdido calma y fortalece el Silo."
     elif tipo_efecto == "politica":
         orden = max(0, orden - 8)
@@ -166,14 +216,15 @@ def aplicar_efecto_global_rumor(db, tipo_efecto: str, elec: int, comida: int, or
     elif tipo_efecto == "panico":
         elec = max(5, elec - 3)
         orden = max(0, orden - 5)
+        fe = max(0, fe - 4)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET estado = 'alerta'")
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 8)")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 8) WHERE COALESCE(vivo, 1) = 1")
         resumen = "🚨 El pánico sacude los 150 pisos."
     else:
         db.execute("UPDATE pisos SET estado = 'charla'")
         resumen = "💬 Murmullos recorren todos los sectores."
-    return elec, comida, orden, resumen
+    return elec, comida, orden, fe, resumen
 
 
 def enviar_notificacion(texto: str):
@@ -205,16 +256,36 @@ def registrar_accion_web(db, tipo: str, descripcion: str, dia: int, hora: int):
 
 def init_db():
     db = DB()
-    with open("schema.sql", "r", encoding="utf-8") as f:
-        sentencias = [s.strip() for s in f.read().split(";") if s.strip()]
-    for sql in sentencias:
-        db.execute(sql)
+    if os.path.exists("schema.sql"):
+        with open("schema.sql", "r", encoding="utf-8") as f:
+            sentencias = [s.strip() for s in f.read().split(";") if s.strip()]
+        for sql in sentencias:
+            db.execute(sql)
+
+    # Asegurar tabla relaciones incluso si schema.sql aún no se actualizó
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS relaciones (
+            agente_a INTEGER NOT NULL,
+            agente_b INTEGER NOT NULL,
+            afinidad INTEGER DEFAULT 0,
+            tipo TEXT DEFAULT 'Conocido',
+            recuerdo TEXT DEFAULT '',
+            actualizado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (agente_a, agente_b)
+        )
+    """)
 
     migraciones = [
         "ALTER TABLE estado_silo ADD COLUMN orden_politico INTEGER DEFAULT 70",
+        "ALTER TABLE estado_silo ADD COLUMN fe_global INTEGER DEFAULT 65",
+        "ALTER TABLE estado_silo ADD COLUMN bajas INTEGER DEFAULT 0",
         "ALTER TABLE pisos ADD COLUMN estrato TEXT DEFAULT 'Medio'",
         "ALTER TABLE agentes ADD COLUMN rango TEXT DEFAULT 'Ciudadano'",
         "ALTER TABLE agentes ADD COLUMN faccion TEXT DEFAULT 'Iglesia del Profeta Perdido'",
+        "ALTER TABLE agentes ADD COLUMN secta TEXT DEFAULT 'Ortodoxos del Profeta'",
+        "ALTER TABLE agentes ADD COLUMN devocion INTEGER DEFAULT 60",
+        "ALTER TABLE agentes ADD COLUMN vivo INTEGER DEFAULT 1",
+        "ALTER TABLE agentes ADD COLUMN salud INTEGER DEFAULT 100",
         "ALTER TABLE rumores ADD COLUMN visible_desde_hora INTEGER DEFAULT 0",
         "ALTER TABLE rumores ADD COLUMN tipo_efecto TEXT DEFAULT 'tension'",
         "ALTER TABLE rumores ADD COLUMN efecto_aplicado INTEGER DEFAULT 0",
@@ -248,28 +319,28 @@ def init_db():
         for n in range(1, TOTAL_PISOS + 1):
             db.execute("UPDATE pisos SET estrato = ? WHERE numero = ?", (estrato_de_piso(n), n))
 
-    ocupados_rows = db.query_all("SELECT piso_actual, COUNT(*) AS total FROM agentes GROUP BY piso_actual")
-    ocupados = {r["piso_actual"]: r["total"] for r in ocupados_rows}
-
-    for n in range(1, TOTAL_PISOS + 1):
-        actual = ocupados.get(n, 0)
-        objetivo = 2 if (n <= 5 or n >= 145 or n % 25 == 0) else 1
-        while actual < objetivo:
-            db.execute(
-                """INSERT INTO agentes (nombre, rol, rango, faccion, piso_actual, hambre, energia, rasgo)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    f"{random.choice(NOMBRES)}-{n}{'' if actual == 0 else 'B'}",
-                    random.choice(ROLES),
-                    rango_por_estrato(n),
-                    random.choice(FACCIONES),
-                    n,
-                    random.randint(10, 35),
-                    random.randint(60, 95),
-                    random.choice(RASGOS),
-                ),
-            )
-            actual += 1
+    # Poblar únicamente si el Silo no tiene ningún agente aún (para no revivir muertos)
+    total_agentes = db.query_one("SELECT COUNT(*) AS total FROM agentes")["total"]
+    if total_agentes == 0:
+        for n in range(1, TOTAL_PISOS + 1):
+            objetivo = 2 if (n <= 5 or n >= 145 or n % 25 == 0) else 1
+            for i in range(objetivo):
+                db.execute(
+                    """INSERT INTO agentes (nombre, rol, rango, faccion, secta, devocion, piso_actual, hambre, energia, salud, vivo, rasgo)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 100, 1, ?)""",
+                    (
+                        f"{random.choice(NOMBRES)}-{n}{'' if i == 0 else 'B'}",
+                        random.choice(ROLES),
+                        rango_por_estrato(n),
+                        random.choice(FACCIONES),
+                        random.choice(SECTAS),
+                        random.randint(35, 90),
+                        n,
+                        random.randint(10, 35),
+                        random.randint(60, 95),
+                        random.choice(RASGOS),
+                    ),
+                )
 
     sincronizar_energia_pisos(db, elec_global)
     db.commit()
@@ -291,7 +362,9 @@ def api_estado():
     pisos = db.query_all("SELECT * FROM pisos ORDER BY numero ASC")
     ultimos = db.query_all("SELECT * FROM mensajes ORDER BY id DESC LIMIT 12")
     rumores = db.query_all("SELECT * FROM rumores ORDER BY id DESC LIMIT 15")
-    conteo_rows = db.query_all("SELECT piso_actual, COUNT(*) AS total FROM agentes GROUP BY piso_actual")
+    conteo_rows = db.query_all(
+        "SELECT piso_actual, COUNT(*) AS total FROM agentes WHERE COALESCE(vivo, 1) = 1 GROUP BY piso_actual"
+    )
     agentes_por_piso = {r["piso_actual"]: r["total"] for r in conteo_rows}
     db.close()
     return jsonify({
@@ -312,12 +385,27 @@ def api_piso(numero):
         db.close()
         return jsonify({"error": "Piso no encontrado"}), 404
 
-    agentes = db.query_all("SELECT * FROM agentes WHERE piso_actual = ?", (numero,))
+    agentes = db.query_all(
+        "SELECT * FROM agentes WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1", (numero,)
+    )
     mensajes = db.query_all(
         "SELECT * FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 30", (numero,)
     )
+
+    relaciones = []
+    if len(agentes) >= 2:
+        for i in range(len(agentes)):
+            for j in range(i + 1, len(agentes)):
+                rel = obtener_relacion(db, agentes[i]["id"], agentes[j]["id"])
+                if rel["afinidad"] != 0 or rel["recuerdo"]:
+                    relaciones.append({
+                        "a": agentes[i]["nombre"],
+                        "b": agentes[j]["nombre"],
+                        **rel
+                    })
+
     db.close()
-    return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes})
+    return jsonify({"piso": piso, "agentes": agentes, "mensajes": mensajes, "relaciones": relaciones})
 
 
 @app.route("/api/rumor", methods=["POST"])
@@ -388,13 +476,15 @@ def ejecutar_evento_fisico():
     hora_abs = dia * 24 + hora
     elec, comida = silo["electricidad_total"], silo["comida_total"]
     orden = silo.get("orden_politico", 70)
+    fe = silo.get("fe_global", 65)
 
     if tipo == "apagon":
         elec = max(5, elec - 35)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET estado = 'alerta'")
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 15)")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 15) WHERE COALESCE(vivo, 1) = 1")
         orden = max(0, orden - 10)
+        fe = max(0, fe - 4)
         piso_log = 145
         desc = "⚡ FALLA CRÍTICA: Sobrecarga eléctrica masiva. Todas las plantas dependen de la red caída."
         tipo_rumor = "energia"
@@ -402,7 +492,7 @@ def ejecutar_evento_fisico():
     elif tipo == "podrir_comida":
         comida = max(5, comida - 40)
         db.execute("UPDATE pisos SET comida_local = MAX(5, comida_local - 40), estado = 'alerta'")
-        db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 20)")
+        db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 20) WHERE COALESCE(vivo, 1) = 1")
         orden = max(0, orden - 12)
         piso_log = 10
         desc = "☣️ CONTAMINACIÓN: Las reservas de comida e hidroponía se pudrieron en todo el Silo."
@@ -412,19 +502,16 @@ def ejecutar_evento_fisico():
         elec = max(5, elec - 25)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET estado = 'alerta' WHERE numero >= 140")
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 20) WHERE piso_actual >= 140")
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 20) WHERE piso_actual >= 140 AND COALESCE(vivo, 1) = 1")
         orden = max(0, orden - 8)
         piso_log = 145
         desc = "💥 SABOTAJE EN GENERADORES (140–150): La producción global cayó y se requieren reparaciones."
         tipo_rumor = "energia"
 
     elif tipo == "cortar_piso":
+        db.execute("UPDATE pisos SET comida_local = 5, estado = 'alerta' WHERE numero = ?", (piso_num,))
         db.execute(
-            "UPDATE pisos SET comida_local = 5, estado = 'alerta' WHERE numero = ?",
-            (piso_num,)
-        )
-        db.execute(
-            "UPDATE agentes SET energia = MAX(0, energia - 20), hambre = MIN(100, hambre + 15) WHERE piso_actual = ?",
+            "UPDATE agentes SET energia = MAX(0, energia - 20), hambre = MIN(100, hambre + 15) WHERE piso_actual = ? AND COALESCE(vivo, 1) = 1",
             (piso_num,)
         )
         piso_log = piso_num
@@ -435,9 +522,10 @@ def ejecutar_evento_fisico():
         elec = min(100, elec + 25)
         comida = min(100, comida + 25)
         orden = min(100, orden + 12)
+        fe = min(100, fe + 10)
         sincronizar_energia_pisos(db, elec)
         db.execute("UPDATE pisos SET comida_local = MIN(100, comida_local + 25), estado = 'charla'")
-        db.execute("UPDATE agentes SET energia = MIN(100, energia + 20), hambre = MAX(0, hambre - 20)")
+        db.execute("UPDATE agentes SET energia = MIN(100, energia + 20), hambre = MAX(0, hambre - 20), salud = MIN(100, salud + 15) WHERE COALESCE(vivo, 1) = 1")
         piso_log = 1
         desc = "✨ MILAGRO DEL PROFETA: La energía global y las reservas se restauraron súbitamente."
         tipo_rumor = "fe"
@@ -447,8 +535,8 @@ def ejecutar_evento_fisico():
         return jsonify({"ok": False, "error": "Tipo de evento no válido"}), 400
 
     db.execute(
-        "UPDATE estado_silo SET electricidad_total = ?, comida_total = ?, orden_politico = ? WHERE id = 1",
-        (elec, comida, orden)
+        "UPDATE estado_silo SET electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ? WHERE id = 1",
+        (elec, comida, orden, fe)
     )
     db.execute(
         "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
@@ -467,10 +555,10 @@ def ejecutar_evento_fisico():
     enviar_notificacion(
         f"🛠 ACCIÓN WEB — CONTROL FÍSICO | Día {dia} · {hora:02d}:00\n"
         f"{desc}\n"
-        f"Global -> ⚡ {elec}% | 🍲 {comida}% | ⚖️ Orden {orden}%"
+        f"Global -> ⚡ {elec}% | 🍲 {comida}% | ⚖️ Orden {orden}% | 🙏 Fe {fe}%"
     )
 
-    return jsonify({"ok": True, "descripcion": desc, "elec": elec, "comida": comida, "orden": orden})
+    return jsonify({"ok": True, "descripcion": desc, "elec": elec, "comida": comida, "orden": orden, "fe": fe})
 
 
 @app.route("/tick", methods=["POST", "GET"])
@@ -492,12 +580,53 @@ def tick():
     elec = max(0, min(100, silo["electricidad_total"] - random.randint(0, 2)))
     comida = max(0, min(100, silo["comida_total"] - random.randint(0, 2)))
     orden = silo.get("orden_politico", 70)
+    fe = silo.get("fe_global", 65)
+    bajas_total = silo.get("bajas", 0)
     hora_abs_actual = nuevo_dia * 24 + nueva_hora
 
-    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 1), energia = MAX(0, energia - 1) WHERE piso_actual <= 50")
-    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 2), energia = MAX(0, energia - 3) WHERE piso_actual BETWEEN 51 AND 100")
-    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 4), energia = MAX(0, energia - 5) WHERE piso_actual > 100")
+    # Desgaste vital por estrato
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 1), energia = MAX(0, energia - 1) WHERE piso_actual <= 50 AND COALESCE(vivo, 1) = 1")
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 2), energia = MAX(0, energia - 3) WHERE piso_actual BETWEEN 51 AND 100 AND COALESCE(vivo, 1) = 1")
+    db.execute("UPDATE agentes SET hambre = MIN(100, hambre + 4), energia = MAX(0, energia - 5) WHERE piso_actual > 100 AND COALESCE(vivo, 1) = 1")
 
+    # Consumo continuo de comida local
+    db.execute("UPDATE pisos SET comida_local = MAX(0, comida_local - 2)")
+
+    # Daño por escasez crítica en el piso
+    db.execute("""
+        UPDATE agentes SET salud = MAX(0, salud - 12), hambre = MIN(100, hambre + 6)
+        WHERE COALESCE(vivo, 1) = 1 AND piso_actual IN (
+            SELECT numero FROM pisos WHERE energia_local <= 15 OR comida_local <= 15
+        )
+    """)
+    db.execute("""
+        UPDATE agentes SET salud = MIN(100, salud + 3)
+        WHERE COALESCE(vivo, 1) = 1 AND piso_actual IN (
+            SELECT numero FROM pisos WHERE energia_local >= 50 AND comida_local >= 50
+        )
+    """)
+    db.execute("""
+        UPDATE agentes SET salud = MAX(0, salud - 10)
+        WHERE COALESCE(vivo, 1) = 1 AND (hambre >= 90 OR energia <= 5)
+    """)
+
+    # Procesar muertes / desapariciones
+    muertos = db.query_all("""
+        SELECT id, nombre, piso_actual, rango FROM agentes
+        WHERE COALESCE(vivo, 1) = 1 AND (salud <= 0 OR (hambre >= 100 AND energia <= 0))
+    """)
+    bajas_tick = []
+    for m in muertos:
+        db.execute("UPDATE agentes SET vivo = 0 WHERE id = ?", (m["id"],))
+        bajas_total += 1
+        desc_muerte = f"💀 {m['nombre']} ({m.get('rango', '')}) ha muerto/desaparecido en el Piso {m['piso_actual']} por falta de recursos."
+        bajas_tick.append(desc_muerte)
+        db.execute(
+            "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+            (m["piso_actual"], "SISTEMA SILO", "alerta", desc_muerte, nuevo_dia, nueva_hora)
+        )
+
+    # Rumor aleatorio espontáneo (20% probabilidad)
     rumor_espontaneo = ""
     if random.random() < 0.20:
         rumor_espontaneo = random.choice(RUMORES_ALEATORIOS)
@@ -508,6 +637,7 @@ def tick():
             (rumor_espontaneo, piso_r, "Susurro Anónimo", nuevo_dia, nueva_hora, hora_abs_actual, clasificar_efecto_rumor(rumor_espontaneo))
         )
 
+    # Aplicar efecto global de rumores ya revelados
     rumores_por_aplicar = db.query_all(
         "SELECT id, texto, tipo_efecto FROM rumores WHERE COALESCE(visible_desde_hora, 0) <= ? AND COALESCE(efecto_aplicado, 0) = 0",
         (hora_abs_actual,)
@@ -515,16 +645,23 @@ def tick():
     efectos_aplicados = []
     for r in rumores_por_aplicar:
         ef = r.get("tipo_efecto") or clasificar_efecto_rumor(r["texto"])
-        elec, comida, orden, desc = aplicar_efecto_global_rumor(db, ef, elec, comida, orden)
+        elec, comida, orden, fe, desc = aplicar_efecto_global_rumor(db, ef, elec, comida, orden, fe)
         db.execute("UPDATE rumores SET efecto_aplicado = 1 WHERE id = ?", (r["id"],))
         efectos_aplicados.append(f"• {desc}")
 
-    agente = db.query_one("SELECT * FROM agentes ORDER BY RANDOM() LIMIT 1")
+    # Elegir agente vivo y compañero en su mismo piso
+    agente = db.query_one("SELECT * FROM agentes WHERE COALESCE(vivo, 1) = 1 ORDER BY RANDOM() LIMIT 1")
+    if not agente:
+        db.commit()
+        db.close()
+        return jsonify({"ok": False, "error": "Todos los habitantes han muerto."}), 400
+
     piso = db.query_one("SELECT * FROM pisos WHERE numero = ?", (agente["piso_actual"],))
     companero = db.query_one(
-        "SELECT * FROM agentes WHERE piso_actual = ? AND id != ? ORDER BY RANDOM() LIMIT 1",
+        "SELECT * FROM agentes WHERE piso_actual = ? AND id != ? AND COALESCE(vivo, 1) = 1 ORDER BY RANDOM() LIMIT 1",
         (piso["numero"], agente["id"])
     )
+    relacion = obtener_relacion(db, agente["id"], companero["id"]) if companero else None
 
     historial = db.query_all(
         "SELECT agente_nombre, contenido FROM mensajes WHERE piso = ? ORDER BY id DESC LIMIT 3",
@@ -539,13 +676,22 @@ def tick():
     contexto_rumores = " | ".join([r["texto"] for r in rumores_activos]) if rumores_activos else "Solo antiguas escrituras del Profeta Perdido."
 
     try:
-        decision = pensar_agente(agente, piso, {
-            "dia": nuevo_dia,
-            "hora": nueva_hora,
-            "electricidad_total": elec,
-            "comida_total": comida,
-            "orden_politico": orden,
-        }, contexto_chat, contexto_rumores, companero=companero)
+        decision = pensar_agente(
+            agente,
+            piso,
+            {
+                "dia": nuevo_dia,
+                "hora": nueva_hora,
+                "electricidad_total": elec,
+                "comida_total": comida,
+                "orden_politico": orden,
+                "fe_global": fe,
+            },
+            contexto_chat,
+            contexto_rumores,
+            companero=companero,
+            relacion=relacion
+        )
     except Exception as e:
         db.close()
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -556,29 +702,40 @@ def tick():
     nuevo_rumor = decision.get("nuevo_rumor", "")
 
     c_local = piso["comida_local"]
-    nuevo_estado_piso = "charla" if accion in ("hablar", "rezar", "conspirar") else "normal"
+    nuevo_estado_piso = "charla" if accion in ("hablar", "rezar", "predicar", "conspirar", "herejia") else "normal"
 
     if accion == "reparar":
-        elec = min(100, elec + 6)
+        elec = min(100, elec + 9)
         comida = max(0, comida - 2)
         c_local = max(0, c_local - 2)
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 6), hambre = MIN(100, hambre + 5) WHERE id = ?", (agente["id"],))
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 5), hambre = MIN(100, hambre + 4), salud = MIN(100, salud + 5) WHERE id = ?", (agente["id"],))
     elif accion == "cocinar":
         elec = max(0, elec - 2)
-        comida = min(100, comida + 6)
-        c_local = min(100, c_local + 10)
-        db.execute("UPDATE agentes SET energia = MAX(0, energia - 3), hambre = MAX(0, hambre - 25) WHERE id = ?", (agente["id"],))
+        comida = min(100, comida + 9)
+        c_local = min(100, c_local + 18)
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 2), hambre = MAX(0, hambre - 35), salud = MIN(100, salud + 10) WHERE id = ?", (agente["id"],))
     elif accion == "descansar":
         elec = max(0, elec - 1)
         comida = max(0, comida - 2)
         c_local = max(0, c_local - 2)
-        db.execute("UPDATE agentes SET energia = MIN(100, energia + 30), hambre = MIN(100, hambre + 4) WHERE id = ?", (agente["id"],))
+        db.execute("UPDATE agentes SET energia = MIN(100, energia + 30), hambre = MIN(100, hambre + 4), salud = MIN(100, salud + 4) WHERE id = ?", (agente["id"],))
     elif accion == "rezar":
         elec = min(100, elec + 1)
         comida = min(100, comida + 1)
-        orden = min(100, orden + 3)
+        orden = min(100, orden + 2)
+        fe = min(100, fe + 3)
         c_local = min(100, c_local + 2)
         db.execute("UPDATE agentes SET energia = MIN(100, energia + 10), hambre = MAX(0, hambre - 2) WHERE id = ?", (agente["id"],))
+    elif accion == "predicar":
+        elec = max(0, elec - 1)
+        orden = min(100, orden + 2)
+        fe = min(100, fe + 5)
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 3), devocion = MIN(100, devocion + 6) WHERE id = ?", (agente["id"],))
+    elif accion == "herejia":
+        orden = max(0, orden - 4)
+        fe = max(0, fe - 6)
+        nuevo_estado_piso = "alerta"
+        db.execute("UPDATE agentes SET energia = MAX(0, energia - 3), devocion = MAX(0, devocion - 8) WHERE id = ?", (agente["id"],))
     elif accion == "conspirar":
         elec = max(0, elec - 1)
         comida = max(0, comida - 1)
@@ -590,6 +747,22 @@ def tick():
         comida = max(0, comida - 1)
         c_local = max(0, c_local - 1)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), hambre = MIN(100, hambre + 3) WHERE id = ?", (agente["id"],))
+
+    # Aplicar cambio de devoción
+    db.execute(
+        "UPDATE agentes SET devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?",
+        (decision.get("cambio_devocion", 0), agente["id"])
+    )
+
+    # Actualizar relación con compañero
+    rel_actualizada = None
+    if companero:
+        delta = decision.get("cambio_afinidad", 0)
+        if agente.get("secta") != companero.get("secta") and accion in ("predicar", "herejia"):
+            delta -= 4
+        rel_actualizada = actualizar_relacion(
+            db, agente["id"], companero["id"], delta, decision.get("recuerdo_relacion", "")
+        )
 
     sincronizar_energia_pisos(db, elec)
     e_local_actualizado = calcular_energia_desde_global(piso["numero"], elec)
@@ -603,13 +776,13 @@ def tick():
                VALUES (?, ?, ?, ?, ?, ?, ?, 0)""",
             (nuevo_rumor, piso["numero"], agente["nombre"], nuevo_dia, nueva_hora, hora_abs_actual + 1, clasificar_efecto_rumor(nuevo_rumor)),
         )
-    elif rumores_activos and accion in ("hablar", "rezar", "conspirar"):
+    elif rumores_activos and accion in ("hablar", "rezar", "predicar", "conspirar", "herejia"):
         rumor_propagar = random.choice(rumores_activos)
         db.execute("UPDATE rumores SET menciones = menciones + 1 WHERE id = ?", (rumor_propagar["id"],))
 
     db.execute(
-        "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ?, orden_politico = ? WHERE id = 1",
-        (nuevo_dia, nueva_hora, elec, comida, orden),
+        "UPDATE estado_silo SET dia = ?, hora = ?, electricidad_total = ?, comida_total = ?, orden_politico = ?, fe_global = ?, bajas = ? WHERE id = 1",
+        (nuevo_dia, nueva_hora, elec, comida, orden, fe, bajas_total),
     )
     db.execute(
         "UPDATE pisos SET estado = ?, comida_local = ? WHERE numero = ?",
@@ -626,6 +799,7 @@ def tick():
         )
 
     ultimas_web = db.query_all("SELECT tipo, descripcion, dia, hora FROM acciones_web ORDER BY id DESC LIMIT 2")
+    salud_actual = db.query_one("SELECT salud FROM agentes WHERE id = ?", (agente["id"],))["salud"]
     db.commit()
     db.close()
 
@@ -633,20 +807,28 @@ def tick():
         f"🏢 SILO 150 | Día {nuevo_dia} · {nueva_hora:02d}:00\n"
         f"📍 Piso {piso['numero']} ({piso['tipo']} · {piso.get('estrato', estrato_de_piso(piso['numero']))})\n"
         f"👤 {agente['nombre']} [{agente.get('rango', '')} · {accion.upper()}]\n"
+        f"🙏 Secta: {agente.get('secta', 'Ortodoxos del Profeta')}\n"
         f"💬 {mensaje}"
     )
     if companero and respuesta_companero:
         texto_notif += f"\n↩️ {companero['nombre']}: {respuesta_companero}"
+    if rel_actualizada:
+        texto_notif += f"\n🤝 Relación {agente['nombre']} ↔ {companero['nombre']}: {rel_actualizada['tipo']} ({rel_actualizada['afinidad']})"
     if rumor_espontaneo:
         texto_notif += f"\n\n🎲 Rumor aleatorio: {rumor_espontaneo}"
     if nuevo_rumor:
         texto_notif += f"\n\n🗣 Nuevo rumor: {nuevo_rumor}"
     if efectos_aplicados:
         texto_notif += "\n\n🌍 Efecto en el Silo:\n" + "\n".join(efectos_aplicados)
+    if bajas_tick:
+        texto_notif += "\n\n" + "\n".join(bajas_tick)
     if ultimas_web:
         lineas_web = [f"• [{w['tipo']}] {w['descripcion']}" for w in ultimas_web]
         texto_notif += "\n\n🕸 Acciones recientes web:\n" + "\n".join(lineas_web)
-    texto_notif += f"\n\n⚡ Global {elec}% (Local {e_local_actualizado}%) | 🍲 {comida}% | ⚖️ Orden {orden}%"
+    texto_notif += (
+        f"\n\n⚡ Global {elec}% (Local {e_local_actualizado}%) | 🍲 {comida}% | ⚖️ Orden {orden}% | 🙏 Fe {fe}%"
+        f"\n❤️ Salud {agente['nombre']}: {salud_actual}/100 | 💀 Bajas totales: {bajas_total}"
+    )
     enviar_notificacion(texto_notif)
 
     return jsonify({
@@ -656,9 +838,11 @@ def tick():
         "accion": accion,
         "mensaje": mensaje,
         "respuesta_companero": respuesta_companero,
+        "relacion": rel_actualizada,
         "nuevo_rumor": nuevo_rumor,
         "rumor_espontaneo": rumor_espontaneo,
-        "efectos_aplicados": efectos_aplicados
+        "efectos_aplicados": efectos_aplicados,
+        "bajas": bajas_tick
     })
 
 

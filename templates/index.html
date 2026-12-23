@@ -32,7 +32,7 @@
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
     .stats { display: flex; gap: 14px; align-items: center; font-size: 12px; flex-wrap: wrap; }
-    .bar-wrap { width: 72px; height: 7px; background: #282c29; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 5px; }
+    .bar-wrap { width: 64px; height: 7px; background: #282c29; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 5px; }
     .bar { height: 100%; transition: width 0.35s ease; }
     button {
       background: var(--talk); color: #141615; border: none; padding: 7px 12px;
@@ -69,7 +69,7 @@
       display: flex; flex-direction: column;
     }
     .floor-row {
-      display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center;
+      display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center;
       min-height: 25px; padding: 2px 6px; border-bottom: 1px solid #232724; cursor: pointer;
     }
     .floor-row.stratum-high { background: rgba(142, 192, 124, 0.05); }
@@ -100,24 +100,25 @@
 
     .local-services { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
     .room-stage {
-      position: relative; min-height: 175px; border-radius: 6px; border: 2px solid var(--concrete-light);
+      position: relative; min-height: 185px; border-radius: 6px; border: 2px solid var(--concrete-light);
       background: #181a18; padding: 16px 12px 24px; display: flex; align-items: flex-end;
       justify-content: space-around; gap: 12px; flex-wrap: wrap;
     }
-    .person { display: flex; flex-direction: column; align-items: center; width: 132px; }
+    .person { display: flex; flex-direction: column; align-items: center; width: 150px; }
     .person-bubble {
       background: #242825; border: 1px solid var(--border); border-radius: 6px;
       padding: 5px 7px; font-size: 10px; text-align: center; margin-bottom: 6px; line-height: 1.3;
     }
-    .person-bubble.rezar { border-color: var(--talk); color: #f9e2af; }
-    .person-bubble.conspirar { border-color: var(--alert); color: #fab387; }
+    .person-bubble.rezar, .person-bubble.predicar { border-color: var(--talk); color: #f9e2af; }
+    .person-bubble.conspirar, .person-bubble.herejia { border-color: var(--alert); color: #fab387; }
     .person-avatar { width: 44px; height: 60px; }
     .person-name { font-size: 11px; font-weight: 700; margin-top: 2px; text-align: center; }
-    .person-role { font-size: 9px; color: var(--muted); text-align: center; }
+    .person-role { font-size: 9px; color: var(--muted); text-align: center; line-height: 1.35; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .msg { border-bottom: 1px solid var(--border); padding: 7px 0; font-size: 12px; line-height: 1.4; }
     .msg:last-child { border-bottom: none; }
     .tag { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-left: 6px; }
+    .rels-box { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--muted); }
 
     @media (max-width: 900px) {
       main { grid-template-columns: 1fr; }
@@ -137,6 +138,8 @@
       <div>⚡ Red <span id="elecVal">100%</span><span class="bar-wrap"><span id="elecBar" class="bar" style="background:var(--talk);width:100%"></span></span></div>
       <div>🍲 Comida <span id="comVal">100%</span><span class="bar-wrap"><span id="comBar" class="bar" style="background:var(--ok);width:100%"></span></span></div>
       <div>⚖️ Orden <span id="ordVal">70%</span><span class="bar-wrap"><span id="ordBar" class="bar" style="background:var(--hydro);width:70%"></span></span></div>
+      <div>🙏 Fe <span id="feVal">65%</span><span class="bar-wrap"><span id="feBar" class="bar" style="background:var(--gen);width:65%"></span></span></div>
+      <div>💀 Bajas <span id="bajasVal" style="color:var(--alert); font-weight:700;">0</span></div>
     </div>
     <button id="tickBtn" onclick="avanzarTick()">+1 Hora (Tick)</button>
   </header>
@@ -161,7 +164,7 @@
       <div class="card" id="pisoInfo">
         <div class="card-header">
           <h3>Selecciona un piso</h3>
-          <span class="badge normal">150 niveles habitados</span>
+          <span class="badge normal">150 niveles</span>
         </div>
       </div>
 
@@ -223,11 +226,12 @@
 
     function crearAvatarSVG(rol, accion) {
       const suit = COLOR_ROL[rol] || '#a89984';
+      const santo = rol === 'Clerigo' || accion === 'rezar' || accion === 'predicar';
       return `
         <svg class="person-avatar" viewBox="0 0 46 64" xmlns="http://www.w3.org/2000/svg">
-          ${rol === 'Clerigo' || accion === 'rezar' ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
+          ${santo ? `<circle cx="23" cy="14" r="11" fill="none" stroke="#fabd2f" stroke-width="1.5" stroke-dasharray="3 2"/>` : ''}
           <circle cx="23" cy="14" r="8" fill="#ebdbb2" />
-          <rect x="17" y="12" width="12" height="4" rx="2" fill="${accion === 'rezar' ? '#fabd2f' : '#1d2021'}" />
+          <rect x="17" y="12" width="12" height="4" rx="2" fill="${santo ? '#fabd2f' : '#1d2021'}" />
           <path d="M12 28 C12 23, 34 23, 34 28 L36 46 L10 46 Z" fill="${suit}" />
           <rect x="14" y="45" width="7" height="15" rx="3" fill="#282828" />
           <rect x="25" y="45" width="7" height="15" rx="3" fill="#282828" />
@@ -286,16 +290,23 @@
       const ord = s.orden_politico ?? 70;
       document.getElementById('ordVal').textContent = `${ord}%`;
       document.getElementById('ordBar').style.width = `${ord}%`;
+      const fe = s.fe_global ?? 65;
+      document.getElementById('feVal').textContent = `${fe}%`;
+      document.getElementById('feBar').style.width = `${fe}%`;
+      document.getElementById('bajasVal').textContent = s.bajas ?? 0;
 
       const ap = data.agentes_por_piso || {};
       document.getElementById('shaft').innerHTML = data.pisos.map(p => {
         const est = infoEstrato(p.numero);
         const count = ap[p.numero] || 0;
+        const rightHtml = count === 0
+          ? '<span style="color:var(--alert); font-weight:700;">VACÍO</span>'
+          : `${'<span class="pip"></span>'.repeat(Math.min(count, 3))} ${count}`;
         return `
           <div id="floor-${p.numero}" class="floor-row ${est.rowCls} ${p.estado} type-${p.tipo} ${pisoActivo === p.numero ? 'active' : ''}" onclick="verPiso(${p.numero})">
             <div class="f-left"><span class="f-num">P${p.numero}</span><span class="f-type">${p.tipo}</span></div>
             <div class="f-shaft">${p.energia_local}%</div>
-            <div class="f-right">${'<span class="pip"></span>'.repeat(Math.min(count, 3))} ${count}</div>
+            <div class="f-right">${rightHtml}</div>
           </div>
         `;
       }).join('');
@@ -334,27 +345,38 @@
       const ultMap = {};
       for (const m of data.mensajes) if (!ultMap[m.agente_nombre]) ultMap[m.agente_nombre] = m;
 
-      const personas = data.agentes.map(a => {
-        const u = ultMap[a.nombre];
-        const acc = u ? u.accion : '';
-        return `
-          <div class="person">
-            <div class="person-bubble ${acc}">${u ? u.contenido.slice(0, 68) : 'En silencio.'}</div>
-            ${crearAvatarSVG(a.rol, acc)}
-            <div class="person-name">${a.nombre}</div>
-            <div class="person-role">${a.rango || a.rol}</div>
-            <div class="person-role" style="color:var(--hydro);">${a.faccion || ''}</div>
-          </div>
-        `;
-      }).join('');
+      const personas = data.agentes.length
+        ? data.agentes.map(a => {
+            const u = ultMap[a.nombre];
+            const acc = u ? u.accion : '';
+            const salud = a.salud ?? 100;
+            const colorSalud = salud < 40 ? 'var(--alert)' : 'var(--ok)';
+            return `
+              <div class="person">
+                <div class="person-bubble ${acc}">${u ? u.contenido.slice(0, 68) : 'En silencio.'}</div>
+                ${crearAvatarSVG(a.rol, acc)}
+                <div class="person-name">${a.nombre}</div>
+                <div class="person-role">${a.rango || a.rol}</div>
+                <div class="person-role" style="color:var(--talk);">${a.secta || ''} · 🙏${a.devocion ?? 60}%</div>
+                <div class="person-role" style="color:${colorSalud};">❤️${salud}% · 🍞${100 - a.hambre}% · ⚡${a.energia}%</div>
+              </div>
+            `;
+          }).join('')
+        : '<div style="color:var(--alert); font-size:12px;">Este piso ha quedado vacío.</div>';
+
+      const relsHtml = (data.relaciones || []).length
+        ? `<div class="rels-box">` +
+          data.relaciones.map(r => `<div>🤝 <strong>${r.a}</strong> ↔ <strong>${r.b}</strong>: ${r.tipo} (${r.afinidad}) ${r.recuerdo ? '— ' + r.recuerdo : ''}</div>`).join('') +
+          `</div>`
+        : '';
 
       const msgs = data.mensajes.map(m => `
-        <div class="msg"><strong>${m.agente_nombre}</strong><span class="tag">${m.accion}</span><div>${m.contenido}</div></div>
+        <div class="msg"><strong>${m.agente_nombre}</strong><span class="tag">${m.accion} · D${m.dia} ${String(m.hora).padStart(2,'0')}:00</span><div>${m.contenido}</div></div>
       `).join('') || '<div style="color:var(--muted); font-size:12px;">Sin conversaciones en este piso.</div>';
 
       document.getElementById('pisoInfo').innerHTML = `
         <div class="card-header">
-          <div><h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3><span style="font-size:11px; color:var(--muted);">${data.agentes.length} habitante(s)</span></div>
+          <div><h3>Piso ${data.piso.numero} — ${data.piso.tipo}</h3><span style="font-size:11px; color:var(--muted);">${data.agentes.length} habitante(s) vivo(s)</span></div>
           <div style="display:flex; gap:6px;"><span class="badge ${est.cls}">${est.label}</span><span class="badge ${data.piso.estado}">${data.piso.estado}</span></div>
         </div>
         <div class="local-services">
@@ -362,6 +384,7 @@
           <div>🍲 Comida/Agua <strong>${data.piso.comida_local}%</strong></div>
         </div>
         <div class="room-stage">${personas}</div>
+        ${relsHtml}
         <div style="margin-top:12px;">${msgs}</div>
       `;
       cargarEstado();

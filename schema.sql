@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS estado_silo (
     electricidad_total INTEGER DEFAULT 100,
     comida_total INTEGER DEFAULT 100,
     orden_politico INTEGER DEFAULT 70
+    bajas INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS pisos (
@@ -26,6 +27,8 @@ CREATE TABLE IF NOT EXISTS agentes (
     hambre INTEGER DEFAULT 20,
     energia INTEGER DEFAULT 80,
     rasgo TEXT NOT NULL,
+    vivo INTEGER DEFAULT 1,
+    salud INTEGER DEFAULT 100,
     FOREIGN KEY (piso_actual) REFERENCES pisos(numero)
 );
 
