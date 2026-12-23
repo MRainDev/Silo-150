@@ -422,8 +422,11 @@ if not (TURSO_URL and TURSO_TOKEN) or os.environ.get("AUTO_INIT_DB") == "1":
 def admin_init():
     if not autorizar():
         return jsonify({"ok": False, "error": "No autorizado"}), 401
-    init_db()
-    return jsonify({"ok": True, "msg": "Base de datos inicializada/migrada."})
+    try:
+        init_db()
+        return jsonify({"ok": True, "msg": "Base de datos inicializada/migrada."})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 @app.route("/admin/check-turso")
@@ -763,17 +766,35 @@ def tick():
     nuevo_rumor = decision.get("nuevo_rumor", "")
     c_local = piso["comida_local"]
     nuevo_estado_piso = "charla" if accion in ("hablar", "rezar", "predicar", "conspirar", "herejia") else "normal"
+    eventos_cooperacion = []
+
+    # 1. Bonus de trabajo en equipo si hay aliado (afinidad >= 35)
+    es_equipo = bool(companero and relacion and relacion.get("afinidad", 0) >= 35)
+    delta_extra_afinidad = 0
 
     if accion == "reparar":
-        elec = min(100, elec + 9)
+        bonus_elec = 5 if es_equipo else 0
+        elec = min(100, elec + 9 + bonus_elec)
         comida = max(0, comida - 2)
         c_local = max(0, c_local - 2)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 5), hambre = MIN(100, hambre + 4), salud = MIN(100, salud + 5), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
+        if es_equipo:
+            delta_extra_afinidad += 3
+            desc_eq = f"🛠️ Trabajo en equipo: {agente['nombre']} y {companero['nombre']} repararon juntos (+{bonus_elec}% red extra)."
+            eventos_cooperacion.append(desc_eq)
+            db.execute("INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)", (piso["numero"], "COOPERACIÓN", "reparar", desc_eq, nuevo_dia, nueva_hora))
     elif accion == "cocinar":
+        bonus_com = 5 if es_equipo else 0
+        bonus_local = 10 if es_equipo else 0
         elec = max(0, elec - 2)
-        comida = min(100, comida + 9)
-        c_local = min(100, c_local + 18)
+        comida = min(100, comida + 9 + bonus_com)
+        c_local = min(100, c_local + 18 + bonus_local)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 2), hambre = MAX(0, hambre - 35), salud = MIN(100, salud + 10), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
+        if es_equipo:
+            delta_extra_afinidad += 3
+            desc_eq = f"🍲 Cocina en equipo: {agente['nombre']} y {companero['nombre']} prepararon raciones extra (+{bonus_local}% local)."
+            eventos_cooperacion.append(desc_eq)
+            db.execute("INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)", (piso["numero"], "COOPERACIÓN", "cocinar", desc_eq, nuevo_dia, nueva_hora))
     elif accion == "descansar":
         elec = max(0, elec - 1)
         comida = max(0, comida - 2)
@@ -808,14 +829,79 @@ def tick():
         c_local = max(0, c_local - 1)
         db.execute("UPDATE agentes SET energia = MAX(0, energia - 4), hambre = MIN(100, hambre + 3), devocion = MAX(0, MIN(100, devocion + ?)) WHERE id = ?", (decision.get("cambio_devocion", 0), agente["id"]))
 
+    # 2. Compartir comida / apoyo directo si el compañero está en crisis
+    if companero and (companero.get("hambre", 0) >= 75 or companero.get("salud", 100) <= 45):
+        if agente.get("hambre", 0) <= 55 and agente.get("energia", 0) >= 30:
+            db.execute(
+                "UPDATE agentes SET hambre = MAX(0, hambre - 25), salud = MIN(100, salud + 8) WHERE id = ?",
+                (companero["id"],)
+            )
+            db.execute(
+                "UPDATE agentes SET hambre = MIN(100, hambre + 8), energia = MAX(0, energia - 4) WHERE id = ?",
+                (agente["id"],)
+            )
+            delta_extra_afinidad += 6
+            desc_comp = f"🤝 {agente['nombre']} compartió sus raciones con {companero['nombre']}."
+            eventos_cooperacion.append(desc_comp)
+            db.execute(
+                "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+                (piso["numero"], "COOPERACIÓN", "hablar", desc_comp, nuevo_dia, nueva_hora)
+            )
+
     rel_actualizada = None
     if companero:
-        delta = decision.get("cambio_afinidad", 0)
+        delta = decision.get("cambio_afinidad", 0) + delta_extra_afinidad
         if agente.get("secta") != companero.get("secta") and accion in ("predicar", "herejia"):
             delta -= 4
         rel_actualizada = actualizar_relacion(
             db, agente["id"], companero["id"], delta, decision.get("recuerdo_relacion", "")
         )
+
+    # 3. Envío de suministros desde un piso con excedente a uno en hambruna
+    if c_local >= 60:
+        piso_hambruna = db.query_one(
+            "SELECT numero, comida_local FROM pisos WHERE numero != ? AND comida_local <= 15 ORDER BY comida_local ASC LIMIT 1",
+            (piso["numero"],)
+        )
+        if piso_hambruna:
+            envio = 15
+            c_local = max(0, c_local - envio)
+            db.execute(
+                "UPDATE pisos SET comida_local = MIN(100, comida_local + ?) WHERE numero = ?",
+                (envio, piso_hambruna["numero"])
+            )
+            desc_envio = f"📦 Convoy de auxilio: Piso {piso['numero']} envió {envio}% de comida al Piso {piso_hambruna['numero']}."
+            eventos_cooperacion.append(desc_envio)
+            db.execute(
+                "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+                (piso_hambruna["numero"], "COOPERACIÓN", "cocinar", desc_envio, nuevo_dia, nueva_hora)
+            )
+
+    # 4. Migración / auxilio entre pisos si el actual está estable y sobra gente
+    if companero and c_local >= 40 and piso["energia_local"] >= 30 and random.random() < 0.35:
+        destino = db.query_one("""
+            SELECT p.numero, p.comida_local FROM pisos p
+            WHERE p.numero != ?
+              AND (
+                p.comida_local <= 15
+                OR NOT EXISTS (
+                    SELECT 1 FROM agentes a WHERE a.piso_actual = p.numero AND COALESCE(a.vivo, 1) = 1
+                )
+              )
+            ORDER BY p.comida_local ASC, RANDOM()
+            LIMIT 1
+        """, (piso["numero"],))
+        if destino:
+            db.execute(
+                "UPDATE agentes SET piso_actual = ? WHERE id = ?",
+                (destino["numero"], agente["id"])
+            )
+            desc_mig = f"🚶 {agente['nombre']} bajó/subió del Piso {piso['numero']} al Piso {destino['numero']} para auxiliar el sector."
+            eventos_cooperacion.append(desc_mig)
+            db.execute(
+                "INSERT INTO mensajes (piso, agente_nombre, accion, contenido, dia, hora) VALUES (?, ?, ?, ?, ?, ?)",
+                (destino["numero"], "COOPERACIÓN", "hablar", desc_mig, nuevo_dia, nueva_hora)
+            )
 
     sincronizar_energia_pisos(db, elec)
     e_local_actualizado = calcular_energia_desde_global(piso["numero"], elec)
@@ -868,6 +954,8 @@ def tick():
         texto_notif += f"\n↩️ {companero['nombre']}: {respuesta_companero}"
     if rel_actualizada:
         texto_notif += f"\n🤝 Relación {agente['nombre']} ↔ {companero['nombre']}: {rel_actualizada['tipo']} ({rel_actualizada['afinidad']})"
+    if eventos_cooperacion:
+        texto_notif += "\n\n🤲 Cooperación:\n" + "\n".join(f"• {e}" for e in eventos_cooperacion)
     if rumor_espontaneo:
         texto_notif += f"\n\n🎲 Rumor aleatorio: {rumor_espontaneo}"
     if nuevo_rumor:
@@ -892,6 +980,7 @@ def tick():
         "mensaje": mensaje,
         "respuesta_companero": respuesta_companero,
         "relacion": rel_actualizada,
+        "cooperacion": eventos_cooperacion,
         "nuevo_rumor": nuevo_rumor,
         "rumor_espontaneo": rumor_espontaneo,
         "efectos_aplicados": efectos_aplicados,
