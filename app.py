@@ -143,19 +143,29 @@ class DB:
         with urllib.request.urlopen(req, timeout=15) as r:
             data = json.loads(r.read().decode("utf-8"))
 
-        res = data["results"][0]
+        results = data.get("results") or []
+        if not results:
+            raise RuntimeError(f"Turso sin resultados para SQL [{sql[:70]}]: {str(data)[:220]}")
+
+        res = results[0]
         if res.get("type") == "error":
             err_msg = res.get("error", {}).get("message", "Error SQL en Turso")
             raise RuntimeError(err_msg)
-        return res["response"]["result"]
+        resp = res.get("response") or {}
+        return resp.get("result") or {"cols": [], "rows": []}
 
     def query_all(self, sql, params=()):
         if self.es_turso:
             result = self._turso_exec(sql, params)
-            cols = [c["name"] for c in result.get("cols", [])]
+            cols = [c.get("name", f"col_{i}") for i, c in enumerate(result.get("cols") or [])]
+            rows = result.get("rows") or []
+            if rows and len(cols) < len(rows[0]):
+                raise RuntimeError(
+                    f"Desajuste de columnas en Turso para SQL [{sql[:70]}]: cols={cols}, len_row={len(rows[0])}"
+                )
             return [
-                {cols[i]: self._decode_val(cell) for i, cell in enumerate(row)}
-                for row in result.get("rows", [])
+                {col: self._decode_val(cell) for col, cell in zip(cols, row)}
+                for row in rows
             ]
         rows = self.conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
@@ -698,9 +708,15 @@ def api_estado():
         agentes_por_piso = {r["piso_actual"]: r["total"] for r in conteo_rows}
         db.commit()
     except Exception as e:
+        import traceback
+        tb = traceback.extract_tb(e.__traceback__)
+        where = f" ({os.path.basename(tb[-1].filename)}:{tb[-1].lineno})" if tb else ""
         db.close()
-        return jsonify({"ok": False, "error": f"Error leyendo estado del Silo: {e}"}), 500
+        return jsonify({"ok": False, "error": f"Error leyendo estado del Silo: {e}{where}"}), 500
     db.close()
+
+    if not silo or not pisos:
+        return jsonify({"ok": False, "error": "La base de datos está vacía. Ejecuta /admin/init?key=TU_CRON_SECRET para poblar los 150 pisos."}), 500
 
     payload = {
         "silo": silo,
